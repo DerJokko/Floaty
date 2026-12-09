@@ -8,6 +8,12 @@ using Floaty.ViewModels;
 
 namespace Floaty.Tests;
 
+[CollectionDefinition("WPF UI", DisableParallelization = true)]
+public sealed class WpfUiTestCollection
+{
+}
+
+[Collection("WPF UI")]
 public sealed class MainWindowTests
 {
     [Fact]

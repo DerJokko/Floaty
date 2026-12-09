@@ -195,14 +195,16 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if ((modifiers & System.Windows.Input.ModifierKeys.Shift) == 0)
             return;
 
+        AttachScrollHandlers();
         var scrollViewer = _scrollViewers
             .Where(viewer => viewer.ScrollableWidth > 0)
             .MaxBy(viewer => viewer.ScrollableWidth);
-        if (scrollViewer is null)
-            return;
+        if (scrollViewer is not null)
+        {
+            RevealScrollBars();
+            scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
+        }
 
-        RevealScrollBars();
-        scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
         e.Handled = true;
     }
 
@@ -210,6 +212,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     {
         foreach (var scrollViewer in FindVisualChildren<ScrollViewer>(Renderer))
         {
+            scrollViewer.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
+            scrollViewer.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scrollViewer.ApplyTemplate();
             if (_scrollViewers.Add(scrollViewer))
             {
                 scrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;
@@ -243,9 +248,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         var point = e.GetPosition(scrollViewer);
         var nearVerticalBar = scrollViewer.ScrollableHeight > 0
             && point.X >= scrollViewer.ActualWidth - 16;
-        var nearHorizontalBar = scrollViewer.ScrollableWidth > 0
-            && point.Y >= scrollViewer.ActualHeight - 16;
-        if (nearVerticalBar || nearHorizontalBar)
+        if (nearVerticalBar)
             RevealScrollBars();
     }
 
@@ -270,6 +273,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             scrollBar.Opacity = 1;
         }
 
+        SetVerticalScrollBarColumns(new GridLength(12));
         ScheduleScrollbarHide();
     }
 
@@ -294,15 +298,39 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             animation.Completed += (_, _) =>
             {
                 if (!scrollBar.IsMouseOver)
+                {
                     scrollBar.IsHitTestVisible = false;
+                    SetVerticalScrollBarColumns(new GridLength(0));
+                }
             };
             scrollBar.BeginAnimation(OpacityProperty, animation);
+        }
+    }
+
+    private void SetVerticalScrollBarColumns(GridLength width)
+    {
+        foreach (var scrollViewer in _scrollViewers)
+        {
+            if (scrollViewer.Template.FindName("PART_LayoutRoot", scrollViewer) is Grid grid
+                && grid.ColumnDefinitions.Count > 1)
+            {
+                var verticalScrollBar = scrollViewer.Template.FindName(
+                    "PART_VerticalScrollBar",
+                    scrollViewer) as ScrollBar;
+                grid.ColumnDefinitions[1].Width =
+                    width.Value > 0 && verticalScrollBar?.Visibility != Visibility.Visible
+                        ? new GridLength(0)
+                        : width;
+            }
         }
     }
 
     private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root)
         where T : DependencyObject
     {
+        if (root is T rootMatch)
+            yield return rootMatch;
+
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
             var child = VisualTreeHelper.GetChild(root, index);

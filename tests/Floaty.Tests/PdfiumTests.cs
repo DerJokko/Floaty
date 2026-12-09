@@ -1,14 +1,95 @@
 using System.Drawing.Imaging;
 using System.IO;
 using System.Text;
+using System.Threading;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using Floaty.Views;
 using PdfiumViewer;
 using PdfiumViewer.Core;
 using PdfiumViewer.Enums;
 
 namespace Floaty.Tests;
 
+[Collection("WPF UI")]
 public sealed class PdfiumTests
 {
+    [Fact]
+    public void PdfVerticalScrollBarStaysAtRightAndCanvasEndsBeforeIt()
+    {
+        Exception? layoutError = null;
+        double scrollViewerWidth = 0;
+        double contentPresenterWidth = 0;
+        double verticalScrollBarWidth = 0;
+        double scrollableWidth = 0;
+        ScrollBarVisibility horizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+        Visibility verticalScrollBarVisibility = Visibility.Collapsed;
+        bool hasHorizontalScrollBar = true;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var viewer = new PdfViewer();
+                var window = new Window
+                {
+                    Width = 360,
+                    Height = 260,
+                    Content = viewer
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                var scrollViewer = FindVisualChildren<ScrollViewer>(viewer)
+                    .OrderByDescending(candidate => candidate.ActualWidth)
+                    .FirstOrDefault()
+                    ?? throw new InvalidOperationException("The PDF viewer has no ScrollViewer.");
+
+                scrollViewer.Content = new Border { Width = 1200, Height = 900 };
+                window.UpdateLayout();
+                scrollViewer.UpdateLayout();
+
+                var contentPresenter = scrollViewer.Template.FindName(
+                    "PART_ScrollContentPresenter",
+                    scrollViewer) as ScrollContentPresenter
+                    ?? throw new InvalidOperationException("The PDF ScrollViewer has no content presenter.");
+                var verticalScrollBar = scrollViewer.Template.FindName(
+                    "PART_VerticalScrollBar",
+                    scrollViewer) as ScrollBar
+                    ?? throw new InvalidOperationException("The PDF ScrollViewer has no vertical scrollbar.");
+
+                scrollViewerWidth = scrollViewer.ActualWidth;
+                contentPresenterWidth = contentPresenter.ActualWidth;
+                verticalScrollBarWidth = verticalScrollBar.ActualWidth;
+                scrollableWidth = scrollViewer.ScrollableWidth;
+                horizontalScrollBarVisibility = scrollViewer.HorizontalScrollBarVisibility;
+                verticalScrollBarVisibility = verticalScrollBar.Visibility;
+                hasHorizontalScrollBar = scrollViewer.Template.FindName(
+                    "PART_HorizontalScrollBar",
+                    scrollViewer) is not null;
+                window.Close();
+            }
+            catch (Exception exception)
+            {
+                layoutError = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(layoutError);
+        Assert.True(scrollableWidth > 0,
+            $"Expected horizontal scrolling to remain available without a horizontal bar.");
+        Assert.Equal(ScrollBarVisibility.Hidden, horizontalScrollBarVisibility);
+        Assert.False(hasHorizontalScrollBar);
+        Assert.Equal(Visibility.Visible, verticalScrollBarVisibility);
+        Assert.True(verticalScrollBarWidth > 0);
+        Assert.InRange(scrollViewerWidth - contentPresenterWidth - verticalScrollBarWidth, -1, 1);
+    }
+
     [Fact]
     public void PdfiumLoadsTextAndRendersPage()
     {
@@ -56,5 +137,18 @@ public sealed class PdfiumTests
             pdf.Append($"{offset:D10} 00000 n \n");
         pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        if (root is T match)
+            yield return match;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            foreach (var child in FindVisualChildren<T>(VisualTreeHelper.GetChild(root, index)))
+                yield return child;
+        }
     }
 }

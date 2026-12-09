@@ -7,6 +7,7 @@
         <SolidColorBrush x:Key="ToolbarBackground" Color="#202126" />
         <SolidColorBrush x:Key="ContentBackground" Color="#202126" />
         <SolidColorBrush x:Key="AccentBrush" Color="#7C9DFF" />
+        <SolidColorBrush x:Key="ResizeFrameBrush" Color="#163B73" />
         <SolidColorBrush x:Key="ForegroundBrush" Color="#E9EAF0" />
         <SolidColorBrush x:Key="MutedForegroundBrush" Color="#9A9DA8" />
         <SolidColorBrush x:Key="SurfaceBorderBrush" Color="#41434D" />
