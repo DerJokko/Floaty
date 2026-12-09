@@ -1,9 +1,8 @@
 bin/
 obj/
 publish/
-Installer\Output/
+Installer/Output/
 .vs/
 *.user
 *.suo
 tests/
-Installer/Output/*
