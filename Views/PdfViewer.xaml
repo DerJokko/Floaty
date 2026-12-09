@@ -4,7 +4,8 @@
              xmlns:pdf="clr-namespace:PdfiumViewer;assembly=PdfiumViewer"
              Background="{DynamicResource ContentBackground}"
              Loaded="Viewer_Loaded"
-             Unloaded="Viewer_Unloaded">
+             Unloaded="Viewer_Unloaded"
+             PreviewMouseWheel="Viewer_PreviewMouseWheel">
     <Grid Background="{DynamicResource ContentBackground}">
         <pdf:PDFViewer x:Name="Renderer"
                        PageMode="Continuous"

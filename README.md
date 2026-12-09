@@ -12,6 +12,8 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 - Einzeilige Werkzeugleiste mit platzsparenden Tabs; bei wenig Platz zeigen Tabs nur den Dateityp
 - Schwebende PDF-Leiste für Seitenwechsel, Zoom, Fit und Kopieren; kontrastreiche dunkle Menüs
 - Statussymbol für „Immer im Vordergrund“
+- Einstellbarer, touchfreundlicher Resize-Rand sowie optionale Move-Griffe unten links und rechts
+- Reduzierte Mindestfenstergröße von 210 × 150 DIP
 - Umschaltbarer Dunkel-/Hellmodus; Menü-Popups übernehmen das gewählte Farbschema
 - Hochauflösende PDF-Ausschnitte und Kopie des sichtbaren Viewer-Inhalts
 - Datei-Dialog, Datei-/Ordner-Drop, Kommandozeilenargumente und Tab-Kontextmenü

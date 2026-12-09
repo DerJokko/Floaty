@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using Floaty.Models;
 using Floaty.Services;
 using Floaty.ViewModels;
@@ -27,6 +28,7 @@ public partial class MainWindow : Window
     public MainWindow(AppSettings settings, SettingsService settingsService)
     {
         InitializeComponent();
+        ApplyResizeBorder(settings.TouchResizeBorder);
         AddHandler(ViewerCaptureEvents.CaptureRequestedEvent, new RoutedEventHandler(Viewer_CaptureRequested));
         WireTabContextMenuHandlers();
         _settingsService = settingsService;
@@ -46,6 +48,7 @@ public partial class MainWindow : Window
         Width = settings.WindowWidth;
         Height = settings.WindowHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        SetCornerMoveHandlesVisibility(settings.ShowCornerMoveHandles);
         if (settings.WindowLeft is { } savedLeft
             && settings.WindowTop is { } savedTop
             && double.IsFinite(savedLeft)
@@ -414,7 +417,11 @@ public partial class MainWindow : Window
             return;
 
         _viewModel.Settings.ReopenLastFiles = dialog.ReopenLastFiles;
+        _viewModel.Settings.TouchResizeBorder = dialog.TouchResizeBorder;
+        _viewModel.Settings.ShowCornerMoveHandles = dialog.ShowCornerMoveHandles;
         _viewModel.AlwaysOnTop = dialog.AlwaysOnTop;
+        ApplyResizeBorder(dialog.TouchResizeBorder);
+        SetCornerMoveHandlesVisibility(dialog.ShowCornerMoveHandles);
         try
         {
             _settingsService.Save(_viewModel.Settings);
@@ -434,10 +441,28 @@ public partial class MainWindow : Window
         {
             _settingsService.Save(_viewModel.Settings);
         }
+
         catch (Exception exception)
         {
             ShowActionError("Der Dunkelmodus konnte nicht gespeichert werden.", exception);
         }
+    }
+
+    private void ApplyResizeBorder(bool touchFriendly)
+    {
+        var chrome = WindowChrome.GetWindowChrome(this);
+        if (chrome is not null)
+            chrome.ResizeBorderThickness = touchFriendly ? new Thickness(18) : new Thickness(7);
+
+        WindowFrame.Padding = touchFriendly ? new Thickness(5) : new Thickness(0);
+        WindowFrame.BorderThickness = touchFriendly ? new Thickness(1) : new Thickness(0);
+    }
+
+    private void SetCornerMoveHandlesVisibility(bool show)
+    {
+        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        BottomLeftMoveHandle.Visibility = visibility;
+        BottomRightMoveHandle.Visibility = visibility;
     }
 
     private void About_Click(object sender, RoutedEventArgs e) =>

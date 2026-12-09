@@ -160,6 +160,20 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Fit_Click(object sender, RoutedEventArgs e) => Renderer.FitWidth = true;
 
+    private void Viewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == 0
+            || Renderer.Document is null)
+            return;
+
+        var zoom = Renderer.Zoom;
+        Renderer.FitWidth = false;
+        Renderer.Zoom = e.Delta > 0
+            ? Math.Min(zoom * ZoomStep, Renderer.ZoomMax)
+            : Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
+        e.Handled = true;
+    }
+
     private void CopyText_Click(object sender, RoutedEventArgs e)
     {
         try
