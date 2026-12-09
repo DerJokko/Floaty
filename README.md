@@ -1,0 +1,56 @@
+# Floaty
+
+Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET 10. Das Fenster ist verschiebbar, skalierbar und standardmäßig immer im Vordergrund. Dateien werden in Tabs verwaltet.
+
+## Funktionen
+
+- JPG/JPEG, PNG, BMP, GIF, TIFF, WebP und PDF
+- Bild-Fit, Mausrad-Zoom, Ziehen zum Verschieben und Originalauflösungs-Crops
+- PDFium-Rendering mit Seitennavigation, Zoom, Textauswahl und Kopieren
+- Hochauflösende PDF-Ausschnitte und Kopie des sichtbaren Viewer-Inhalts
+- Datei-Dialog, Datei-/Ordner-Drop, Kommandozeilenargumente und Tab-Kontextmenü
+- Single-Instance-Betrieb über Named Pipes
+- Persistente Fenstergröße, Position, Always-on-top-Einstellung und optional letzte Dateien
+- Inno-Setup-Skript mit Explorer-„Öffnen mit“-Registrierung und Uninstall-Aufräumung
+
+## Architektur
+
+- WPF-Views in `Views/`, zustandsorientierte ViewModels in `ViewModels/`
+- Datei-, Bild-, Clipboard-, Einstellungen- und IPC-Logik in `Services/`
+- `PdfiumViewer.Net.WPF` liefert PDFium-Rendering und native PDF-Textauswahl; die PDF-Seiten werden bedarfsorientiert durch das Control gerendert.
+- WPF `BitmapImage` decodiert Standard-Bildformate; SkiaSharp dekodiert WebP in ein WPF-Bitmap.
+- Einstellungen liegen unter `%LOCALAPPDATA%\Floaty\settings.json`.
+- Das Projekt zielt auf `win-x64`, Self-contained und Single-File. Native Bibliotheken werden beim Start aus der gebündelten EXE extrahiert.
+
+## Bauen und testen
+
+Voraussetzung ist das .NET 10 SDK auf Windows 10/11.
+
+```powershell
+dotnet test .\Floaty.sln
+dotnet build .\Floaty.csproj -c Release
+dotnet publish .\Floaty.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
+```
+
+Die veröffentlichte Anwendung liegt in `publish\Floaty.exe`.
+
+## Installer
+
+Inno Setup 6 installieren und zuerst die EXE veröffentlichen. Danach aus dem Projektverzeichnis ausführen:
+
+```powershell
+ISCC.exe .\Installer\Floaty.iss
+```
+
+Der Installer wird unter `Installer\Output\Floaty-Setup.exe` erstellt. Dateitypen werden für den aktuellen Benutzer unter „Öffnen mit“ registriert; die Standardanwendung wird nicht überschrieben. Der Uninstaller entfernt die durch Floaty angelegten ProgIDs, OpenWith-Einträge und Anwendungskapazitäten.
+
+## Tastatur
+
+- `Ctrl+O`: Dateien öffnen (Mehrfachauswahl)
+- `Ctrl+W`: aktiven Tab schließen
+- `Ctrl+Shift+W`: alle Tabs schließen
+- `Ctrl+C`: PDF-Auswahl bzw. aktuelle PDF-Seite oder sichtbares Bild kopieren
+- `Ctrl+Shift+C`: sichtbaren Viewer-Inhalt kopieren
+- `Ctrl+Shift+S`: Bereichsauswahl starten
+- `Esc`: Bereichsauswahl abbrechen
+

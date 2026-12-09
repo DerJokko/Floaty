@@ -1,0 +1,13 @@
+namespace Floaty.Models;
+
+public sealed class AppSettings
+{
+    public double WindowWidth { get; set; } = 720;
+    public double WindowHeight { get; set; } = 520;
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public bool AlwaysOnTop { get; set; } = true;
+    public bool ReopenLastFiles { get; set; }
+    public string ZoomMode { get; set; } = "Fit";
+    public List<string> LastFiles { get; set; } = [];
+}

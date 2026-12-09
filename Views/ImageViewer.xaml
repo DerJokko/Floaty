@@ -1,0 +1,44 @@
+<UserControl x:Class="Floaty.Views.ImageViewer"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="#202126">
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="#222328" Padding="8,4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right"
+                           Text="{Binding ImageInformation}"
+                           Foreground="{StaticResource MutedForegroundBrush}"
+                           VerticalAlignment="Center"
+                           Margin="8,0" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Fit" Click="Fit_Click" ToolTip="An Fenster anpassen" />
+                    <Button Content="100%" Click="ActualSize_Click" ToolTip="Originalgröße" />
+                    <TextBlock x:Name="ZoomLabel"
+                               Text="100%"
+                               Foreground="{StaticResource MutedForegroundBrush}"
+                               VerticalAlignment="Center"
+                               Margin="7,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <ScrollViewer x:Name="ScrollHost"
+                      Background="#202126"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto"
+                      PreviewMouseWheel="ScrollHost_PreviewMouseWheel"
+                      PreviewMouseLeftButtonDown="ScrollHost_PreviewMouseLeftButtonDown"
+                      PreviewMouseLeftButtonUp="ScrollHost_PreviewMouseLeftButtonUp"
+                      PreviewMouseMove="ScrollHost_PreviewMouseMove">
+            <Image x:Name="SourceImage"
+                   Source="{Binding Image}"
+                   Width="{Binding ViewportWidth, ElementName=ScrollHost}"
+                   Height="{Binding ViewportHeight, ElementName=ScrollHost}"
+                   Stretch="Uniform"
+                   RenderOptions.BitmapScalingMode="HighQuality">
+                <Image.LayoutTransform>
+                    <ScaleTransform x:Name="ZoomTransform" />
+                </Image.LayoutTransform>
+            </Image>
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

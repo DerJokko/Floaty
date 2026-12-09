@@ -1,0 +1,53 @@
+using System.IO;
+using System.Text.Json;
+using Floaty.Models;
+
+namespace Floaty.Services;
+
+public sealed class SettingsService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private readonly string _settingsPath;
+
+    public SettingsService()
+        : this(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Floaty",
+            "settings.json"))
+    {
+    }
+
+    public SettingsService(string settingsPath)
+    {
+        _settingsPath = settingsPath;
+    }
+
+    public AppSettings Load()
+    {
+        if (!File.Exists(_settingsPath))
+            return new AppSettings();
+
+        var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_settingsPath), JsonOptions)
+            ?? throw new InvalidDataException("Die Einstellungsdatei enthält keine gültigen Einstellungen.");
+
+        if (!double.IsFinite(settings.WindowWidth) || settings.WindowWidth < 360)
+            settings.WindowWidth = 720;
+        if (!double.IsFinite(settings.WindowHeight) || settings.WindowHeight < 260)
+            settings.WindowHeight = 520;
+        if (settings.LastFiles is null)
+            settings.LastFiles = [];
+
+        return settings;
+    }
+
+    public void Save(AppSettings settings)
+    {
+        var directory = Path.GetDirectoryName(_settingsPath)
+            ?? throw new InvalidOperationException("Der Speicherort der Einstellungen ist ungültig.");
+        Directory.CreateDirectory(directory);
+
+        var temporaryPath = _settingsPath + ".tmp";
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(settings, JsonOptions));
+        File.Move(temporaryPath, _settingsPath, overwrite: true);
+    }
+}

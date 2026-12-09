@@ -1,0 +1,38 @@
+using System.Windows.Media.Imaging;
+using Floaty.Services;
+
+namespace Floaty.ViewModels;
+
+public sealed class ViewerTabViewModel : ViewModelBase
+{
+    private BitmapSource? _image;
+
+    public ViewerTabViewModel(string path, DocumentKind kind)
+    {
+        Path = System.IO.Path.GetFullPath(path);
+        Kind = kind;
+        Title = System.IO.Path.GetFileName(path);
+    }
+
+    public string Path { get; }
+    public string Title { get; }
+    public DocumentKind Kind { get; }
+    public bool IsImage => Kind == DocumentKind.Image;
+    public bool IsPdf => Kind == DocumentKind.Pdf;
+
+    public BitmapSource? Image
+    {
+        get => _image;
+        set
+        {
+            if (SetProperty(ref _image, value))
+            {
+                OnPropertyChanged(nameof(ImageInformation));
+            }
+        }
+    }
+
+    public string ImageInformation => Image is null
+        ? string.Empty
+        : $"{Image.PixelWidth} × {Image.PixelHeight}";
+}

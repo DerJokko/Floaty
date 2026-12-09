@@ -1,0 +1,396 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Floaty.Models;
+using Floaty.Services;
+using Floaty.ViewModels;
+using Floaty.Views;
+using Microsoft.Win32;
+
+namespace Floaty;
+
+public partial class MainWindow : Window
+{
+    private readonly SettingsService _settingsService;
+    private readonly MainViewModel _viewModel;
+    private Point _captureStart;
+    private bool _isCapturing;
+
+    public MainWindow(AppSettings settings, SettingsService settingsService)
+    {
+        InitializeComponent();
+        WireTabContextMenuHandlers();
+        _settingsService = settingsService;
+        _viewModel = new MainViewModel(settings);
+        DataContext = _viewModel;
+        _viewModel.ErrorOccurred += message => Dispatcher.BeginInvoke(() =>
+            MessageBox.Show(this, message, "Floaty", MessageBoxButton.OK, MessageBoxImage.Warning));
+
+        Width = settings.WindowWidth;
+        Height = settings.WindowHeight;
+        Topmost = settings.AlwaysOnTop;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        if (settings.WindowLeft is { } savedLeft
+            && settings.WindowTop is { } savedTop
+            && double.IsFinite(savedLeft)
+            && double.IsFinite(savedTop))
+        {
+            Left = Math.Clamp(savedLeft, SystemParameters.VirtualScreenLeft,
+                SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - Width);
+            Top = Math.Clamp(savedTop, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - Height);
+            WindowStartupLocation = WindowStartupLocation.Manual;
+        }
+
+        Closing += Window_Closing;
+        Loaded += MainWindow_Loaded;
+    }
+
+    private void WireTabContextMenuHandlers()
+    {
+        var style = (Style)FindResource("TabListItemStyle");
+        var contextMenuSetter = style.Setters
+            .OfType<Setter>()
+            .Single(setter => setter.Property == FrameworkElement.ContextMenuProperty);
+        var contextMenu = (ContextMenu)contextMenuSetter.Value;
+        foreach (var menuItem in contextMenu.Items.OfType<MenuItem>())
+        {
+            switch (menuItem.Tag as string)
+            {
+                case "Close":
+                    menuItem.Click += CloseContextTab_Click;
+                    break;
+                case "CloseOthers":
+                    menuItem.Click += CloseOtherContextTabs_Click;
+                    break;
+                case "Reveal":
+                    menuItem.Click += RevealContextTab_Click;
+                    break;
+                case "CopyPath":
+                    menuItem.Click += CopyContextTabPath_Click;
+                    break;
+                default:
+                    throw new InvalidOperationException("Unbekannte Aktion im Tab-Kontextmenü.");
+            }
+        }
+    }
+
+    public void OpenFiles(IEnumerable<string> paths)
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Show();
+        Activate();
+        _ = OpenFilesSafelyAsync(paths.ToArray());
+    }
+
+    private async Task OpenFilesSafelyAsync(IReadOnlyList<string> paths)
+    {
+        try
+        {
+            await _viewModel.OpenFilesAsync(paths);
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Die Dateien konnten nicht geöffnet werden.", exception);
+        }
+    }
+
+    private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Settings.ReopenLastFiles && _viewModel.Settings.LastFiles.Count > 0)
+            OpenFiles(_viewModel.Settings.LastFiles);
+    }
+
+    private void Window_DragEnter(object sender, DragEventArgs e) =>
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] paths)
+            OpenFiles(paths);
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var modifiers = Keyboard.Modifiers;
+        if (e.Key == Key.Escape && _isCapturing)
+        {
+            CancelCapture();
+            e.Handled = true;
+            return;
+        }
+
+        if (modifiers == ModifierKeys.Control && e.Key == Key.O)
+            BrowseForFiles();
+        else if (modifiers == ModifierKeys.Control && e.Key == Key.W)
+            _viewModel.CloseTab(_viewModel.SelectedTab);
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.W)
+            _viewModel.CloseAllTabs();
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.S)
+            StartCapture();
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.C)
+            CopyVisible();
+        else if (modifiers == ModifierKeys.Control && e.Key == Key.C)
+            CopyCurrentContent();
+        else
+            return;
+
+        e.Handled = true;
+    }
+
+    private void OpenFile_Click(object sender, RoutedEventArgs e) => BrowseForFiles();
+
+    private void BrowseForFiles()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Dateien mit Floaty öffnen",
+            Filter = "Unterstützte Dateien|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.pdf|Alle Dateien|*.*",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) == true)
+            OpenFiles(dialog.FileNames);
+    }
+
+    private void CloseCurrent_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.CloseTab(_viewModel.SelectedTab);
+
+    private void CloseAll_Click(object sender, RoutedEventArgs e) => _viewModel.CloseAllTabs();
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ViewerTabViewModel tab })
+            _viewModel.CloseTab(tab);
+    }
+
+    private ViewerTabViewModel? GetContextTab(object sender)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: ListBoxItem item } })
+            return null;
+        return item.DataContext as ViewerTabViewModel;
+    }
+
+    private void CloseContextTab_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.CloseTab(GetContextTab(sender));
+
+    private void CloseOtherContextTabs_Click(object sender, RoutedEventArgs e) =>
+        _viewModel.CloseOtherTabs(GetContextTab(sender));
+
+    private void RevealContextTab_Click(object sender, RoutedEventArgs e)
+    {
+        var tab = GetContextTab(sender);
+        if (tab is null)
+            return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{tab.Path}\"") { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der Explorer konnte nicht gestartet werden.", exception);
+        }
+    }
+
+    private void CopyContextTabPath_Click(object sender, RoutedEventArgs e)
+    {
+        var tab = GetContextTab(sender);
+        if (tab is null)
+            return;
+
+        try
+        {
+            ClipboardService.CopyText(tab.Path);
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der Dateipfad konnte nicht kopiert werden.", exception);
+        }
+    }
+
+    private void CopyVisible_Click(object sender, RoutedEventArgs e) => CopyVisible();
+
+    private void CopyVisible()
+    {
+        if (_viewModel.SelectedTab is null)
+            return;
+
+        try
+        {
+            ClipboardService.CopyImage(ClipboardService.RenderElement(ViewerContent));
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der sichtbare Viewer-Inhalt konnte nicht kopiert werden.", exception);
+        }
+    }
+
+    private void CopyCurrentContent()
+    {
+        if (_viewModel.SelectedTab is null)
+            return;
+
+        try
+        {
+            if (_viewModel.SelectedTab.IsPdf && FindVisualChild<PdfViewer>(ViewerContent) is { } pdfViewer)
+                pdfViewer.CopyText();
+            else
+                CopyVisible();
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der Inhalt konnte nicht kopiert werden.", exception);
+        }
+    }
+
+    private void StartCapture_Click(object sender, RoutedEventArgs e) => StartCapture();
+
+    private void StartCapture()
+    {
+        if (_viewModel.SelectedTab is null)
+            return;
+
+        CaptureRectangle.Visibility = Visibility.Collapsed;
+        CaptureOverlay.Visibility = Visibility.Visible;
+        CaptureOverlay.CaptureMouse();
+        _isCapturing = true;
+    }
+
+    private void Capture_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isCapturing)
+            return;
+
+        _captureStart = e.GetPosition(CaptureOverlay);
+        Canvas.SetLeft(CaptureRectangle, _captureStart.X);
+        Canvas.SetTop(CaptureRectangle, _captureStart.Y);
+        CaptureRectangle.Width = 0;
+        CaptureRectangle.Height = 0;
+        CaptureRectangle.Visibility = Visibility.Visible;
+        e.Handled = true;
+    }
+
+    private void Capture_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isCapturing || e.LeftButton != MouseButtonState.Pressed)
+            return;
+
+        var current = e.GetPosition(CaptureOverlay);
+        Canvas.SetLeft(CaptureRectangle, Math.Min(_captureStart.X, current.X));
+        Canvas.SetTop(CaptureRectangle, Math.Min(_captureStart.Y, current.Y));
+        CaptureRectangle.Width = Math.Abs(current.X - _captureStart.X);
+        CaptureRectangle.Height = Math.Abs(current.Y - _captureStart.Y);
+    }
+
+    private void Capture_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_isCapturing || CaptureRectangle.Visibility != Visibility.Visible)
+            return;
+
+        var end = e.GetPosition(CaptureOverlay);
+        var selection = new Rect(_captureStart, end);
+        FinishCapture();
+        if (selection.Width < 2 || selection.Height < 2)
+            return;
+
+        try
+        {
+            var provider = FindVisualChild<IRegionCropProvider>(ViewerContent);
+            var image = provider?.CreateCrop(selection, ViewerSurface)
+                ?? ClipboardService.Crop(ClipboardService.RenderElement(ViewerContent), selection, ViewerSurface);
+            ClipboardService.CopyImage(image);
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der ausgewählte Bereich konnte nicht kopiert werden.", exception);
+        }
+    }
+
+    private void CancelCapture() => FinishCapture();
+
+    private void FinishCapture()
+    {
+        _isCapturing = false;
+        CaptureOverlay.ReleaseMouseCapture();
+        CaptureOverlay.Visibility = Visibility.Collapsed;
+        CaptureRectangle.Visibility = Visibility.Collapsed;
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsWindow(_viewModel.Settings) { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        _viewModel.Settings.ReopenLastFiles = dialog.ReopenLastFiles;
+        _viewModel.AlwaysOnTop = dialog.AlwaysOnTop;
+        try
+        {
+            _settingsService.Save(_viewModel.Settings);
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Die Einstellungen konnten nicht gespeichert werden.", exception);
+        }
+    }
+
+    private void About_Click(object sender, RoutedEventArgs e) =>
+        MessageBox.Show(this,
+            $"Floaty {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}\nSchlanker Bild- und PDF-Viewer für Windows.",
+            "Über Floaty", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        _viewModel.SaveRecentFiles();
+        if (WindowState == WindowState.Normal)
+        {
+            _viewModel.Settings.WindowWidth = Width;
+            _viewModel.Settings.WindowHeight = Height;
+            _viewModel.Settings.WindowLeft = Left;
+            _viewModel.Settings.WindowTop = Top;
+        }
+
+        try
+        {
+            _settingsService.Save(_viewModel.Settings);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this,
+                $"Die Einstellungen konnten nicht gespeichert werden.\n\n{exception.Message}",
+                "Floaty", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ShowActionError(string message, Exception exception) =>
+        MessageBox.Show(this, $"{message}\n\n{exception.Message}", "Floaty",
+            MessageBoxButton.OK, MessageBoxImage.Error);
+
+    private static T? FindVisualChild<T>(DependencyObject root) where T : class
+    {
+        if (root is T match)
+            return match;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var result = FindVisualChild<T>(VisualTreeHelper.GetChild(root, index));
+            if (result is not null)
+                return result;
+        }
+
+        return null;
+    }
+}

@@ -1,0 +1,29 @@
+<Window x:Class="Floaty.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Floaty-Einstellungen"
+        Width="360"
+        Height="210"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="#222328"
+        Foreground="{StaticResource ForegroundBrush}">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Verhalten" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+            <CheckBox x:Name="AlwaysOnTopCheckBox"
+                      Content="Floaty immer im Vordergrund anzeigen"
+                      Margin="0,0,0,12" />
+            <CheckBox x:Name="ReopenLastFilesCheckBox"
+                      Content="Zuletzt geöffnete Dateien beim Start wieder öffnen" />
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Abbrechen" IsCancel="True" MinWidth="82" />
+            <Button Content="Speichern" IsDefault="True" MinWidth="82" Click="Save_Click" />
+        </StackPanel>
+    </Grid>
+</Window>
