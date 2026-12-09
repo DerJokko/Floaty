@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 using Floaty.Models;
 using Floaty.Services;
@@ -114,6 +116,34 @@ public partial class MainWindow : Window
         UpdateTabLayout();
         if (_viewModel.Settings.ReopenLastFiles && _viewModel.Settings.LastFiles.Count > 0)
             OpenFiles(_viewModel.Settings.LastFiles);
+    }
+
+    private void Toolbar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed
+            || IsInteractiveToolbarElement(e.OriginalSource as DependencyObject, sender as DependencyObject))
+            return;
+
+        e.Handled = true;
+        DragMove();
+    }
+
+    private static bool IsInteractiveToolbarElement(DependencyObject? source, DependencyObject? toolbar)
+    {
+        while (source is not null && source != toolbar)
+        {
+            if (source is ButtonBase or MenuItem or ListBoxItem)
+                return true;
+
+            source = source switch
+            {
+                FrameworkContentElement contentElement => contentElement.Parent,
+                Visual or Visual3D => VisualTreeHelper.GetParent(source),
+                _ => LogicalTreeHelper.GetParent(source)
+            };
+        }
+
+        return false;
     }
 
     private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>

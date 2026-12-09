@@ -5,7 +5,8 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 ## Funktionen
 
 - JPG/JPEG, PNG, BMP, GIF, TIFF, WebP und PDF
-- Bild-Fit, Mausrad-Zoom, Ziehen zum Verschieben und Originalauflösungs-Crops
+- Fenster über das Greifsymbol oder freie Bereiche der Kopfzeile verschieben
+- Bild-Fit, Strg+Mausrad-Zoom, Shift+Mausrad horizontal scrollen, Ziehen zum Verschieben und Originalauflösungs-Crops
 - PDFium-Rendering mit Seitennavigation, Zoom, Textauswahl und Kopieren
 - Einzeilige Werkzeugleiste mit platzsparenden Tabs; bei wenig Platz zeigen Tabs nur den Dateityp
 - Schwebende PDF-Leiste für Seitenwechsel, Zoom, Fit und Kopieren; kontrastreiche dunkle Menüs
@@ -29,15 +30,13 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 ## Bauen und testen
 
 Voraussetzung ist das .NET 10 SDK auf Windows 10/11.
+Das Programmsymbol liegt unter `Resources\Icons\Floaty.ico` und wird beim Build in die EXE eingebettet.
 
 ```powershell
 dotnet test .\Floaty.sln
 dotnet build .\Floaty.csproj -c Release
 dotnet publish .\Floaty.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish
 ```
-
-Die veröffentlichte Anwendung liegt in `publish\Floaty.exe`.
-Ein optionales Programmsymbol kann als `Resources\Icons\Floaty.ico` abgelegt werden; es wird dann beim Build in die EXE eingebettet.
 
 ## Installer
 

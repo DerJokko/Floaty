@@ -71,7 +71,8 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
-            SetZoom(_zoom * (e.Delta > 0 ? 1.15 : 1 / 1.15));
+            var position = e.GetPosition(ScrollHost);
+            ZoomAt(_zoom * (e.Delta > 0 ? 1.15 : 1 / 1.15), position);
             e.Handled = true;
             return;
         }
@@ -119,5 +120,18 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
         ZoomTransform.ScaleX = _zoom;
         ZoomTransform.ScaleY = _zoom;
         ZoomLabel.Text = $"{_zoom:P0}";
+    }
+
+    private void ZoomAt(double zoom, Point position)
+    {
+        var newZoom = Math.Clamp(zoom, 0.1, 10);
+        var scale = newZoom / _zoom;
+        var horizontalOffset = (ScrollHost.HorizontalOffset + position.X) * scale - position.X;
+        var verticalOffset = (ScrollHost.VerticalOffset + position.Y) * scale - position.Y;
+
+        SetZoom(newZoom);
+        ScrollHost.UpdateLayout();
+        ScrollHost.ScrollToHorizontalOffset(horizontalOffset);
+        ScrollHost.ScrollToVerticalOffset(verticalOffset);
     }
 }
