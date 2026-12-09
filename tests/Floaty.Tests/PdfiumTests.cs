@@ -24,6 +24,7 @@ public sealed class PdfiumTests
         double contentPresenterWidth = 0;
         double verticalScrollBarWidth = 0;
         double scrollableWidth = 0;
+        Visibility verticalScrollBarVisibilityWithoutOverflow = Visibility.Collapsed;
         ScrollBarVisibility horizontalScrollBarVisibility = ScrollBarVisibility.Auto;
         Visibility verticalScrollBarVisibility = Visibility.Collapsed;
         bool hasHorizontalScrollBar = true;
@@ -47,6 +48,15 @@ public sealed class PdfiumTests
                     .FirstOrDefault()
                     ?? throw new InvalidOperationException("The PDF viewer has no ScrollViewer.");
 
+                scrollViewer.Content = new Border { Width = 20, Height = 20 };
+                window.UpdateLayout();
+                scrollViewer.UpdateLayout();
+                var verticalScrollBar = scrollViewer.Template.FindName(
+                    "PART_VerticalScrollBar",
+                    scrollViewer) as ScrollBar
+                    ?? throw new InvalidOperationException("The PDF ScrollViewer has no vertical scrollbar.");
+                verticalScrollBarVisibilityWithoutOverflow = verticalScrollBar.Visibility;
+
                 scrollViewer.Content = new Border { Width = 1200, Height = 900 };
                 window.UpdateLayout();
                 scrollViewer.UpdateLayout();
@@ -55,10 +65,6 @@ public sealed class PdfiumTests
                     "PART_ScrollContentPresenter",
                     scrollViewer) as ScrollContentPresenter
                     ?? throw new InvalidOperationException("The PDF ScrollViewer has no content presenter.");
-                var verticalScrollBar = scrollViewer.Template.FindName(
-                    "PART_VerticalScrollBar",
-                    scrollViewer) as ScrollBar
-                    ?? throw new InvalidOperationException("The PDF ScrollViewer has no vertical scrollbar.");
 
                 scrollViewerWidth = scrollViewer.ActualWidth;
                 contentPresenterWidth = contentPresenter.ActualWidth;
@@ -85,9 +91,68 @@ public sealed class PdfiumTests
             $"Expected horizontal scrolling to remain available without a horizontal bar.");
         Assert.Equal(ScrollBarVisibility.Hidden, horizontalScrollBarVisibility);
         Assert.False(hasHorizontalScrollBar);
+        Assert.Equal(Visibility.Visible, verticalScrollBarVisibilityWithoutOverflow);
         Assert.Equal(Visibility.Visible, verticalScrollBarVisibility);
         Assert.True(verticalScrollBarWidth > 0);
         Assert.InRange(scrollViewerWidth - contentPresenterWidth - verticalScrollBarWidth, -1, 1);
+    }
+
+    [Fact]
+    public void PdfFitUsesTheSpaceLeftOfTheVerticalScrollbar()
+    {
+        Exception? layoutError = null;
+        double viewerWidth = 0;
+        double contentWidth = 0;
+        double scaledPageWidth = 0;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var viewer = new PdfViewer();
+                var window = new Window
+                {
+                    Width = 360,
+                    Height = 260,
+                    Content = viewer
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                var renderer = viewer.FindName("Renderer") as PDFViewer
+                    ?? throw new InvalidOperationException("The PDF renderer was not found.");
+                var stream = new MemoryStream(CreatePdf("Fit width test"));
+                var document = PdfDocument.Load(stream);
+                renderer.Document = document;
+                window.UpdateLayout();
+
+                var contentPresenter = FindVisualChildren<ScrollContentPresenter>(renderer)
+                    .FirstOrDefault()
+                    ?? throw new InvalidOperationException("The PDF viewer has no content presenter.");
+                var fitButton = FindVisualChildren<Button>(viewer)
+                    .FirstOrDefault(button => Equals(button.Content, "Fit"))
+                    ?? throw new InvalidOperationException("The PDF fit button was not found.");
+                fitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, fitButton));
+                window.UpdateLayout();
+
+                viewerWidth = renderer.ActualWidth;
+                contentWidth = contentPresenter.ActualWidth;
+                scaledPageWidth = renderer.Zoom * document.Pages[0].Size.Width;
+                window.Close();
+                stream.Dispose();
+            }
+            catch (Exception exception)
+            {
+                layoutError = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(layoutError);
+        Assert.True(viewerWidth > contentWidth);
+        Assert.InRange(scaledPageWidth - contentWidth, -1, 1);
     }
 
     [Fact]

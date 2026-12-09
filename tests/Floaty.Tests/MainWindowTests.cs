@@ -17,7 +17,7 @@ public sealed class WpfUiTestCollection
 public sealed class MainWindowTests
 {
     [Fact]
-    public void MainWindowBindsTopmostAndAppliesThemeChangesOnStaThread()
+    public void MainWindowBindsTopmostAppliesThemeAndPreservesTouchResizeAreaOnStaThread()
     {
         Exception? initializationError = null;
         var thread = new Thread(() =>
@@ -32,11 +32,22 @@ public sealed class MainWindowTests
                 try
                 {
                     window = new MainWindow(
-                        new AppSettings { AlwaysOnTop = false },
+                        new AppSettings { AlwaysOnTop = false, TouchResizeBorder = true },
                         new SettingsService(Path.Combine(settingsDirectory, "settings.json")));
                     var binding = BindingOperations.GetBindingExpression(window, Window.TopmostProperty);
                     if (binding is null || window.DataContext is not MainViewModel viewModel)
                         throw new InvalidOperationException("Topmost is not bound to the view model.");
+
+                    var frame = window.FindName("WindowFrame") as System.Windows.Controls.Border;
+                    var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(window);
+                    if (frame is null
+                        || frame.BorderThickness.Left != 2
+                        || frame.Padding.Left != 4
+                        || frame.BorderThickness.Left + frame.Padding.Left != 6
+                        || chrome?.ResizeBorderThickness.Left != 18)
+                    {
+                        throw new InvalidOperationException("The touch resize frame changed its size or hit area.");
+                    }
 
                     binding.UpdateTarget();
                     if (window.Topmost)

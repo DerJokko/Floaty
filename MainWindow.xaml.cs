@@ -153,19 +153,37 @@ public partial class MainWindow : Window
     private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         Dispatcher.BeginInvoke(UpdateTabLayout);
 
-    private void TabsList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    private void TabsDropdownButton_Click(object sender, RoutedEventArgs e)
     {
-        var scrollViewer = FindVisualChild<ScrollViewer>(TabsList);
-        if (scrollViewer is null || scrollViewer.ScrollableWidth <= 0)
-            return;
+        var menu = new ContextMenu();
+        foreach (var tab in _viewModel.Tabs)
+        {
+            var item = new MenuItem
+            {
+                Header = tab.Title,
+                IsCheckable = true,
+                IsChecked = ReferenceEquals(_viewModel.SelectedTab, tab),
+                Tag = tab,
+                ToolTip = tab.Path
+            };
+            item.Click += TabDropdownItem_Click;
+            menu.Items.Add(item);
+        }
 
-        scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
-        e.Handled = true;
+        menu.PlacementTarget = TabsDropdownButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void TabDropdownItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: ViewerTabViewModel tab })
+            _viewModel.SelectedTab = tab;
     }
 
     private void UpdateTabLayout()
     {
-        var availableWidth = TabsList.ActualWidth;
+        var availableWidth = TabsHost.ActualWidth;
         if (availableWidth <= 0)
             return;
 
@@ -180,6 +198,11 @@ public partial class MainWindow : Window
             if (TabsList.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
                 item.Width = tabWidth;
         }
+
+        var requiredWidth = count * (tabWidth + 3);
+        var hasOverflow = count > 0 && requiredWidth > availableWidth;
+        TabsList.Visibility = hasOverflow ? Visibility.Collapsed : Visibility.Visible;
+        TabsDropdownButton.Visibility = hasOverflow ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void Window_DragEnter(object sender, DragEventArgs e) =>
@@ -454,8 +477,8 @@ public partial class MainWindow : Window
         if (chrome is not null)
             chrome.ResizeBorderThickness = touchFriendly ? new Thickness(18) : new Thickness(7);
 
-        WindowFrame.Padding = touchFriendly ? new Thickness(5) : new Thickness(0);
-        WindowFrame.BorderThickness = touchFriendly ? new Thickness(1) : new Thickness(0);
+        WindowFrame.Padding = touchFriendly ? new Thickness(4) : new Thickness(0);
+        WindowFrame.BorderThickness = touchFriendly ? new Thickness(2) : new Thickness(0);
     }
 
     private void SetCornerMoveHandlesVisibility(bool show)

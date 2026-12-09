@@ -5,16 +5,17 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 ## Funktionen
 
 - JPG/JPEG, PNG, BMP, GIF, TIFF, WebP und PDF
-- Fenster über das Greifsymbol oder freie Bereiche der Kopfzeile verschieben
+- Fenster über freie Bereiche der Kopfzeile oder optionale Move-Griffe unten links und rechts verschieben
 - Schwebende Bild- und PDF-Leisten mit Fit/Zoom sowie Kamera-Schaltfläche für Bereichsaufnahmen
 - Bild-Fit setzt Zoom und Schwenkung zurück; Strg+Mausrad zoomt bis zur Originalauflösung (bei kleinen Bildern bis 2× Fit), Shift+Mausrad scrollt horizontal und Ziehen verschiebt das Bild
 - PDFium-Rendering mit Seitennavigation, Zoom, Textauswahl und Kopieren; `Shift`+Mausrad verschiebt die Seite horizontal bis zu ihren Rändern
-- Die vertikale PDF-Scrollbar sitzt fest rechts; der Canvas endet links davon. Sie blendet nach kurzer Inaktivität aus und gibt dann den Platz wieder frei. Horizontales Panning bleibt mit Shift+Mausrad ohne horizontale Leiste möglich.
+- Die vertikale PDF-Scrollbar bleibt fest rechts sichtbar; der Canvas endet links davon und PDF-Fit berücksichtigt diese nutzbare Breite. Horizontales Panning bleibt mit Shift+Mausrad ohne horizontale Leiste möglich.
 - Einzeilige Werkzeugleiste mit platzsparenden Tabs; bei wenig Platz zeigen Tabs nur den Dateityp
+- Wenn die Tabs nicht mehr passen, lassen sie sich über ein Symbol-Dropdown auswählen
 - Schwebende PDF-Leiste für Seitenwechsel, Zoom, Fit und Kopieren; kontrastreiche dunkle Menüs
 - Statussymbol für „Immer im Vordergrund“ mit Punkt über/unter dem Querstrich
-- Einstellbarer, touchfreundlicher Resize-Rand sowie optionale Move-Griffe unten links und rechts
-- Reduzierte Mindestfenstergröße von 210 × 150 DIP
+- Einstellbarer, touchfreundlicher Resize-Rand mit 2-DIP-Umrandung sowie optionale Move-Griffe unten links und rechts
+- Mindestfenstergröße von 350 × 150 DIP
 - Umschaltbarer Dunkel-/Hellmodus; Menü-Popups übernehmen das gewählte Farbschema
 - Hochauflösende PDF-Ausschnitte und Kopie des sichtbaren Viewer-Inhalts
 - Datei-Dialog, Datei-/Ordner-Drop, Kommandozeilenargumente und Tab-Kontextmenü

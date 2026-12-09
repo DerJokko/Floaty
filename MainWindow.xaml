@@ -8,7 +8,7 @@
         Title="Floaty"
         Width="720"
         Height="520"
-        MinWidth="210"
+        MinWidth="350"
         MinHeight="150"
         WindowStyle="None"
         ResizeMode="CanResize"
@@ -147,18 +147,6 @@
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="OpenFile_Click"
                             ToolTip="Datei öffnen" />
-                    <Border Width="26"
-                            Height="28"
-                            Margin="2"
-                            Cursor="SizeAll"
-                            ToolTip="Fenster verschieben"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                        <TextBlock Text="⠿"
-                                   FontSize="16"
-                                   Foreground="{DynamicResource MutedForegroundBrush}"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                    </Border>
                     <ToggleButton IsChecked="{Binding AlwaysOnTop}"
                                   Width="30"
                                   Height="28"
@@ -246,69 +234,90 @@
                                   Click="SaveDarkMode_Click" />
                     </MenuItem>
                 </Menu>
-                <ListBox x:Name="TabsList"
-                         ItemsSource="{Binding Tabs}"
-                         SelectedItem="{Binding SelectedTab}"
-                         Tag="False"
-                         Background="Transparent"
-                         BorderThickness="0"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                         SelectionMode="Single"
-                         PreviewMouseWheel="TabsList_PreviewMouseWheel"
-                         ItemContainerStyle="{StaticResource TabListItemStyle}">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <DockPanel LastChildFill="True">
-                                <Button DockPanel.Dock="Right"
-                                        Content="×"
-                                        Width="20"
-                                        Height="20"
-                                        Padding="0"
-                                        Margin="3,0,0,0"
-                                        FontSize="13"
-                                        Tag="{Binding}"
-                                        Click="CloseTab_Click"
-                                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                        ToolTip="Tab schließen" />
-                                <TextBlock Text="{Binding Title}"
-                                           TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock Text="{Binding FileTypeTitle}"
-                                           TextTrimming="CharacterEllipsis"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
-                                                    <Setter Property="Visibility" Value="Visible" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </DockPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid x:Name="TabsHost">
+                    <ListBox x:Name="TabsList"
+                             ItemsSource="{Binding Tabs}"
+                             SelectedItem="{Binding SelectedTab}"
+                             Tag="False"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             SelectionMode="Single"
+                             ItemContainerStyle="{StaticResource TabListItemStyle}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right"
+                                            Content="×"
+                                            Width="20"
+                                            Height="20"
+                                            Padding="0"
+                                            Margin="3,0,0,0"
+                                            FontSize="13"
+                                            Tag="{Binding}"
+                                            Click="CloseTab_Click"
+                                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                            ToolTip="Tab schließen" />
+                                    <TextBlock Text="{Binding Title}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding FileTypeTitle}"
+                                               TextTrimming="CharacterEllipsis"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Button x:Name="TabsDropdownButton"
+                            Width="28"
+                            Height="28"
+                            Padding="0"
+                            Margin="2"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Visibility="Collapsed"
+                            Click="TabsDropdownButton_Click"
+                            ToolTip="Tabs auswählen">
+                        <Viewbox Width="12" Height="12">
+                            <Path Data="M 1,3 L 6,8 L 11,3"
+                                  Stroke="{DynamicResource ForegroundBrush}"
+                                  StrokeThickness="1.5"
+                                  StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" />
+                        </Viewbox>
+                    </Button>
+                </Grid>
             </DockPanel>
         </Border>
 
