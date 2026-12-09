@@ -24,7 +24,7 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 - WPF-Views in `Views/`, zustandsorientierte ViewModels in `ViewModels/`
 - Datei-, Bild-, Clipboard-, Einstellungen- und IPC-Logik in `Services/`
 - `PdfiumViewer.Net.WPF` liefert PDFium-Rendering und native PDF-Textauswahl; die PDF-Seiten werden bedarfsorientiert durch das Control gerendert.
-- WPF `BitmapImage` decodiert Standard-Bildformate; SkiaSharp dekodiert WebP in ein WPF-Bitmap.
+- WPF `BitmapImage` decodiert Standard-Bildformate in voller Quellauflösung; SkiaSharp dekodiert WebP in ein WPF-Bitmap.
 - Einstellungen liegen unter `%LOCALAPPDATA%\Floaty\settings.json`.
 - Das Projekt zielt auf `win-x64`, Self-contained und Single-File. Native Bibliotheken werden beim Start aus der gebündelten EXE extrahiert.
 

@@ -16,6 +16,7 @@ namespace Floaty.Views;
 
 public partial class PdfViewer : UserControl, IRegionCropProvider
 {
+    private const double ZoomStep = 1.1;
     private CancellationTokenSource? _loadCancellation;
 
     public PdfViewer()
@@ -145,14 +146,16 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e)
     {
+        var zoom = Renderer.Zoom;
         Renderer.FitWidth = false;
-        Renderer.Zoom = Math.Min(Renderer.Zoom + 0.2, Renderer.ZoomMax);
+        Renderer.Zoom = Math.Min(zoom * ZoomStep, Renderer.ZoomMax);
     }
 
     private void ZoomOut_Click(object sender, RoutedEventArgs e)
     {
+        var zoom = Renderer.Zoom;
         Renderer.FitWidth = false;
-        Renderer.Zoom = Math.Max(Renderer.Zoom - 0.2, Renderer.ZoomMin);
+        Renderer.Zoom = Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
     }
 
     private void Fit_Click(object sender, RoutedEventArgs e) => Renderer.FitWidth = true;

@@ -4,7 +4,7 @@
              Loaded="ImageViewer_Loaded"
              Background="{DynamicResource ContentBackground}">
     <Grid Background="{DynamicResource ContentBackground}">
-        <Grid x:Name="PanHost"
+        <Canvas x:Name="PanHost"
               Background="{DynamicResource ContentBackground}"
               ClipToBounds="True"
               SizeChanged="PanHost_SizeChanged"
@@ -14,20 +14,20 @@
               PreviewMouseMove="PanHost_PreviewMouseMove">
             <Image x:Name="SourceImage"
                    Source="{Binding Image}"
-                   Width="{Binding ActualWidth, ElementName=PanHost}"
-                   Height="{Binding ActualHeight, ElementName=PanHost}"
-                   HorizontalAlignment="Center"
-                   VerticalAlignment="Center"
-                   Stretch="Uniform"
+                   Width="{Binding Image.PixelWidth}"
+                   Height="{Binding Image.PixelHeight}"
+                   HorizontalAlignment="Left"
+                   VerticalAlignment="Top"
+                   Stretch="Fill"
                    RenderOptions.BitmapScalingMode="HighQuality">
-                <Image.LayoutTransform>
-                    <ScaleTransform x:Name="ZoomTransform" />
-                </Image.LayoutTransform>
                 <Image.RenderTransform>
-                    <TranslateTransform x:Name="PanTransform" />
+                    <TransformGroup>
+                        <ScaleTransform x:Name="ZoomTransform" />
+                        <TranslateTransform x:Name="PanTransform" />
+                    </TransformGroup>
                 </Image.RenderTransform>
             </Image>
-        </Grid>
+        </Canvas>
         <Border Panel.ZIndex="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"

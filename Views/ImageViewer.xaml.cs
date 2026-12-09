@@ -61,8 +61,7 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     {
         _isFit = true;
         SetZoom(1);
-        PanTransform.X = 0;
-        PanTransform.Y = 0;
+        CenterImage();
     }
 
     private void ActualSize_Click(object sender, RoutedEventArgs e)
@@ -72,17 +71,25 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
             var scale = Math.Min(PanHost.ActualWidth / image.PixelWidth, PanHost.ActualHeight / image.PixelHeight);
             _isFit = false;
             SetZoom(scale > 0 ? 1 / scale : 1);
-            PanTransform.X = 0;
-            PanTransform.Y = 0;
+            CenterImage();
         }
     }
 
     private void Capture_Click(object sender, RoutedEventArgs e) =>
         RaiseEvent(new RoutedEventArgs(ViewerCaptureEvents.CaptureRequestedEvent, this));
 
-    private void ImageViewer_Loaded(object sender, RoutedEventArgs e) => UpdateZoomLabel();
+    private void ImageViewer_Loaded(object sender, RoutedEventArgs e)
+    {
+        SetZoom(_zoom);
+        CenterImage();
+    }
 
-    private void PanHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateZoomLabel();
+    private void PanHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        SetZoom(_zoom);
+        if (_isFit)
+            CenterImage();
+    }
 
     private void PanHost_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
@@ -141,8 +148,9 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     private void SetZoom(double zoom)
     {
         _zoom = Math.Clamp(zoom, 0.1, GetMaximumZoom());
-        ZoomTransform.ScaleX = _zoom;
-        ZoomTransform.ScaleY = _zoom;
+        var imageScale = GetFitScale() * _zoom;
+        ZoomTransform.ScaleX = imageScale;
+        ZoomTransform.ScaleY = imageScale;
         UpdateZoomLabel();
     }
 
@@ -150,15 +158,9 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     {
         var newZoom = Math.Clamp(zoom, 0.1, GetMaximumZoom());
         var scale = newZoom / _zoom;
-        var oldCenter = new Point(
-            PanHost.ActualWidth * (1 - _zoom) / 2,
-            PanHost.ActualHeight * (1 - _zoom) / 2);
-        var newCenter = new Point(
-            PanHost.ActualWidth * (1 - newZoom) / 2,
-            PanHost.ActualHeight * (1 - newZoom) / 2);
         var newTranslation = new Point(
-            position.X - newCenter.X - (position.X - oldCenter.X - PanTransform.X) * scale,
-            position.Y - newCenter.Y - (position.Y - oldCenter.Y - PanTransform.Y) * scale);
+            position.X - (position.X - PanTransform.X) * scale,
+            position.Y - (position.Y - PanTransform.Y) * scale);
 
         _isFit = false;
         SetZoom(newZoom);
@@ -175,6 +177,20 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     }
 
     private double GetMaximumZoom() => Math.Max(2, 1 / GetFitScale());
+
+    private void CenterImage()
+    {
+        if (SourceImage.Source is not BitmapSource source)
+        {
+            PanTransform.X = 0;
+            PanTransform.Y = 0;
+            return;
+        }
+
+        var imageScale = GetFitScale() * _zoom;
+        PanTransform.X = (PanHost.ActualWidth - source.PixelWidth * imageScale) / 2;
+        PanTransform.Y = (PanHost.ActualHeight - source.PixelHeight * imageScale) / 2;
+    }
 
     private void UpdateZoomLabel() => ZoomLabel.Text = $"{_zoom * GetFitScale():P0}";
 }
