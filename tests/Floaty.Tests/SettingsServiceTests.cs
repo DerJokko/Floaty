@@ -20,6 +20,7 @@ public sealed class SettingsServiceTests
                 WindowLeft = 120,
                 WindowTop = 90,
                 AlwaysOnTop = false,
+                DarkMode = false,
                 ReopenLastFiles = true,
                 LastFiles = ["first.png", "second.pdf"]
             };
@@ -33,6 +34,7 @@ public sealed class SettingsServiceTests
             Assert.Equal(settings.WindowLeft, loaded.WindowLeft);
             Assert.Equal(settings.WindowTop, loaded.WindowTop);
             Assert.Equal(settings.AlwaysOnTop, loaded.AlwaysOnTop);
+            Assert.Equal(settings.DarkMode, loaded.DarkMode);
             Assert.Equal(settings.ReopenLastFiles, loaded.ReopenLastFiles);
             Assert.Equal(settings.LastFiles, loaded.LastFiles);
         }

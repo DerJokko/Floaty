@@ -7,6 +7,7 @@ public sealed class AppSettings
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
     public bool AlwaysOnTop { get; set; } = true;
+    public bool DarkMode { get; set; } = true;
     public bool ReopenLastFiles { get; set; }
     public string ZoomMode { get; set; } = "Fit";
     public List<string> LastFiles { get; set; } = [];

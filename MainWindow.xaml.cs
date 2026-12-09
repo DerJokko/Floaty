@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
@@ -27,13 +28,20 @@ public partial class MainWindow : Window
         WireTabContextMenuHandlers();
         _settingsService = settingsService;
         _viewModel = new MainViewModel(settings);
+        _viewModel.Tabs.CollectionChanged += Tabs_CollectionChanged;
+        TabsList.ItemContainerGenerator.StatusChanged += (_, _) => UpdateTabLayout();
+        SizeChanged += (_, _) => UpdateTabLayout();
         DataContext = _viewModel;
+        _viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.DarkMode))
+                ((App)Application.Current).ApplyTheme(_viewModel.DarkMode);
+        };
         _viewModel.ErrorOccurred += message => Dispatcher.BeginInvoke(() =>
             MessageBox.Show(this, message, "Floaty", MessageBoxButton.OK, MessageBoxImage.Warning));
 
         Width = settings.WindowWidth;
         Height = settings.WindowHeight;
-        Topmost = settings.AlwaysOnTop;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         if (settings.WindowLeft is { } savedLeft
             && settings.WindowTop is { } savedTop
@@ -103,8 +111,41 @@ public partial class MainWindow : Window
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateTabLayout();
         if (_viewModel.Settings.ReopenLastFiles && _viewModel.Settings.LastFiles.Count > 0)
             OpenFiles(_viewModel.Settings.LastFiles);
+    }
+
+    private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        Dispatcher.BeginInvoke(UpdateTabLayout);
+
+    private void TabsList_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var scrollViewer = FindVisualChild<ScrollViewer>(TabsList);
+        if (scrollViewer is null || scrollViewer.ScrollableWidth <= 0)
+            return;
+
+        scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
+    private void UpdateTabLayout()
+    {
+        var availableWidth = TabsList.ActualWidth;
+        if (availableWidth <= 0)
+            return;
+
+        var count = _viewModel.Tabs.Count;
+        var widthPerTab = count == 0 ? availableWidth : availableWidth / count;
+        var compact = count > 0 && widthPerTab < 126;
+        TabsList.Tag = compact;
+
+        var tabWidth = compact ? 72 : Math.Clamp(widthPerTab - 4, 90, 220);
+        for (var index = 0; index < count; index++)
+        {
+            if (TabsList.ItemContainerGenerator.ContainerFromIndex(index) is ListBoxItem item)
+                item.Width = tabWidth;
+        }
     }
 
     private void Window_DragEnter(object sender, DragEventArgs e) =>
@@ -344,6 +385,21 @@ public partial class MainWindow : Window
         catch (Exception exception)
         {
             ShowActionError("Die Einstellungen konnten nicht gespeichert werden.", exception);
+        }
+    }
+
+    private void SaveDarkMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { IsChecked: var isChecked })
+            _viewModel.DarkMode = isChecked;
+
+        try
+        {
+            _settingsService.Save(_viewModel.Settings);
+        }
+        catch (Exception exception)
+        {
+            ShowActionError("Der Dunkelmodus konnte nicht gespeichert werden.", exception);
         }
     }
 

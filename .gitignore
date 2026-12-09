@@ -5,3 +5,4 @@ Installer\Output/
 .vs/
 *.user
 *.suo
+tests/

@@ -4,6 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:vm="clr-namespace:Floaty.ViewModels"
         xmlns:views="clr-namespace:Floaty.Views"
+        x:Name="RootWindow"
         Title="Floaty"
         Width="720"
         Height="520"
@@ -11,15 +12,15 @@
         MinHeight="300"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="{StaticResource WindowBackground}"
-        Foreground="{StaticResource ForegroundBrush}"
-        Topmost="{Binding AlwaysOnTop}"
+        Background="{DynamicResource WindowBackground}"
+        Foreground="{DynamicResource ForegroundBrush}"
+        Topmost="{Binding AlwaysOnTop, Mode=TwoWay}"
         AllowDrop="True"
         DragEnter="Window_DragEnter"
         Drop="Window_Drop"
         PreviewKeyDown="Window_PreviewKeyDown">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="38"
+        <shell:WindowChrome CaptionHeight="42"
                             ResizeBorderThickness="7"
                             GlassFrameThickness="0"
                             CornerRadius="7"
@@ -34,13 +35,14 @@
             </Grid>
         </DataTemplate>
         <Style x:Key="TabListItemStyle" TargetType="ListBoxItem">
-            <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}" />
-            <Setter Property="Background" Value="#25262B" />
-            <Setter Property="BorderBrush" Value="#363840" />
+            <Setter Property="Foreground" Value="{DynamicResource ForegroundBrush}" />
+            <Setter Property="ToolTip" Value="{Binding Path}" />
+            <Setter Property="Background" Value="{DynamicResource TabBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SurfaceBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="8,4" />
             <Setter Property="Margin" Value="2,2,1,1" />
-            <Setter Property="MinWidth" Value="90" />
+            <Setter Property="MinWidth" Value="0" />
             <Setter Property="MaxWidth" Value="220" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -55,11 +57,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#34363E" />
-                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource TabSelectedBackground}" />
+                                <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="TabBorder" Property="Background" Value="#3A3C44" />
+                                <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource TabHoverBackground}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -67,7 +69,9 @@
             </Setter>
             <Setter Property="ContextMenu">
                 <Setter.Value>
-                    <ContextMenu>
+                    <ContextMenu Background="{DynamicResource PanelBackground}"
+                                 Foreground="{DynamicResource ForegroundBrush}"
+                                 BorderBrush="{DynamicResource SurfaceBorderBrush}">
                         <MenuItem Header="Schließen" Tag="Close" />
                         <MenuItem Header="Alle anderen schließen" Tag="CloseOthers" />
                         <Separator />
@@ -81,41 +85,64 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="38" />
-            <RowDefinition Height="34" />
+            <RowDefinition Height="42" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="#202126" BorderBrush="#34363E" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="{DynamicResource ToolbarBackground}" BorderBrush="{DynamicResource SurfaceBorderBrush}" BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                    <CheckBox IsChecked="{Binding AlwaysOnTop}"
-                              ToolTip="Immer im Vordergrund"
-                              shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                              VerticalAlignment="Center"
-                              Margin="8,0,10,0"
-                              Content="Auf Top" />
+                    <ToggleButton IsChecked="{Binding AlwaysOnTop}"
+                                  Width="30"
+                                  Height="28"
+                                  Margin="2"
+                                  Padding="0"
+                                  shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                  ToolTip="Immer im Vordergrund umschalten">
+                        <TextBlock FontSize="16" FontWeight="Bold">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="◇" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding AlwaysOnTop}" Value="True">
+                                            <Setter Property="Text" Value="◆" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </ToggleButton>
                     <Button Content="—"
-                            Width="32" Height="28" Padding="0"
+                            Width="28" Height="28" Padding="0"
+                            Margin="1"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Minimize_Click"
                             ToolTip="Minimieren" />
                     <Button Content="□"
-                            Width="32" Height="28" Padding="0"
+                            Width="28" Height="28" Padding="0"
+                            Margin="1"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Maximize_Click"
                             ToolTip="Maximieren / Wiederherstellen" />
                     <Button Content="×"
-                            Width="32" Height="28" Padding="0"
-                            Background="#453034" BorderBrush="#453034"
+                            Width="28" Height="28" Padding="0"
+                            Margin="1"
+                            Background="{DynamicResource DangerBackground}" BorderBrush="{DynamicResource DangerBackground}"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Close_Click"
                             ToolTip="Schließen" />
                 </StackPanel>
-                <Menu VerticalAlignment="Center"
+                <Button DockPanel.Dock="Right"
+                        Content="+ Datei"
+                        Margin="2"
+                        Padding="7,3"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                        Click="OpenFile_Click" />
+                <Menu DockPanel.Dock="Left"
+                      VerticalAlignment="Center"
                       shell:WindowChrome.IsHitTestVisibleInChrome="True"
                       Background="Transparent"
-                      Foreground="{StaticResource ForegroundBrush}">
+                      Foreground="{DynamicResource ForegroundBrush}">
                     <MenuItem Header="_Datei">
                         <MenuItem Header="Datei öffnen…" InputGestureText="Ctrl+O" Click="OpenFile_Click" />
                         <MenuItem Header="Mehrere Dateien öffnen…" Click="OpenFile_Click" />
@@ -131,68 +158,88 @@
                         <Separator />
                         <MenuItem Header="Immer im Vordergrund"
                                   IsCheckable="True"
-                                  IsChecked="{Binding AlwaysOnTop}" />
+                                  IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}" />
+                        <MenuItem Header="Dunkelmodus"
+                                  IsCheckable="True"
+                                  IsChecked="{Binding DarkMode, Mode=TwoWay}"
+                                  Click="SaveDarkMode_Click" />
                         <MenuItem Header="Einstellungen…" Click="Settings_Click" />
                     </MenuItem>
                     <MenuItem Header="_Hilfe">
                         <MenuItem Header="Über Floaty" Click="About_Click" />
                     </MenuItem>
                 </Menu>
+                <ListBox x:Name="TabsList"
+                         ItemsSource="{Binding Tabs}"
+                         SelectedItem="{Binding SelectedTab}"
+                         Tag="False"
+                         Background="Transparent"
+                         BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                         ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                         SelectionMode="Single"
+                         shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                         PreviewMouseWheel="TabsList_PreviewMouseWheel"
+                         ItemContainerStyle="{StaticResource TabListItemStyle}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right"
+                                        Content="×"
+                                        Width="20"
+                                        Height="20"
+                                        Padding="0"
+                                        Margin="3,0,0,0"
+                                        FontSize="13"
+                                        Tag="{Binding}"
+                                        Click="CloseTab_Click"
+                                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                                        ToolTip="Tab schließen" />
+                                <TextBlock Text="{Binding Title}"
+                                           TextTrimming="CharacterEllipsis"
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding FileTypeTitle}"
+                                           TextTrimming="CharacterEllipsis"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="1" Background="#191A1D" BorderBrush="#34363E" BorderThickness="0,0,0,1">
-            <DockPanel>
-                <Button DockPanel.Dock="Right"
-                        Content="+ Datei"
-                        Margin="4,2,7,2"
-                        Padding="8,3"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                        Click="OpenFile_Click" />
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                    <ListBox ItemsSource="{Binding Tabs}"
-                             SelectedItem="{Binding SelectedTab}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             SelectionMode="Single"
-                             ItemContainerStyle="{StaticResource TabListItemStyle}">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel LastChildFill="True">
-                                    <Button DockPanel.Dock="Right"
-                                            Content="×"
-                                            Width="20"
-                                            Height="20"
-                                            Padding="0"
-                                            Margin="5,0,0,0"
-                                            FontSize="13"
-                                            Tag="{Binding}"
-                                            Click="CloseTab_Click"
-                                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                            ToolTip="Tab schließen" />
-                                    <TextBlock Text="{Binding Title}"
-                                               TextTrimming="CharacterEllipsis"
-                                               VerticalAlignment="Center"
-                                               ToolTip="{Binding Path}" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
-
-        <Grid x:Name="ViewerSurface" Grid.Row="2" Background="#202126">
+        <Grid x:Name="ViewerSurface" Grid.Row="1" Background="{DynamicResource ContentBackground}">
             <ContentControl x:Name="ViewerContent" Content="{Binding SelectedTab}" />
             <TextBlock Text="Dateien hier ablegen oder mit Ctrl+O öffnen"
-                       Foreground="{StaticResource MutedForegroundBrush}"
+                       Foreground="{DynamicResource MutedForegroundBrush}"
                        FontSize="15"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center"

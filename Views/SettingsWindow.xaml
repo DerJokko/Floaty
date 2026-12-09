@@ -6,8 +6,8 @@
         Height="210"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
-        Background="#222328"
-        Foreground="{StaticResource ForegroundBrush}">
+        Background="{DynamicResource PanelBackground}"
+        Foreground="{DynamicResource ForegroundBrush}">
     <Grid Margin="18">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />

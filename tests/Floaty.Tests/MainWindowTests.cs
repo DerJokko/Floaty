@@ -1,13 +1,17 @@
+using System.IO;
 using System.Threading;
+using System.Windows;
+using System.Windows.Data;
 using Floaty.Models;
 using Floaty.Services;
+using Floaty.ViewModels;
 
 namespace Floaty.Tests;
 
 public sealed class MainWindowTests
 {
     [Fact]
-    public void MainWindowInitializesOnStaThread()
+    public void MainWindowBindsTopmostAndAppliesThemeChangesOnStaThread()
     {
         Exception? initializationError = null;
         var thread = new Thread(() =>
@@ -16,7 +20,56 @@ public sealed class MainWindowTests
             {
                 var application = new App();
                 application.InitializeComponent();
-                _ = new MainWindow(new AppSettings(), new SettingsService());
+                var settingsDirectory = Path.Combine(Path.GetTempPath(), $"FloatyWindowTests-{Guid.NewGuid():N}");
+                Directory.CreateDirectory(settingsDirectory);
+                MainWindow? window = null;
+                try
+                {
+                    window = new MainWindow(
+                        new AppSettings { AlwaysOnTop = false },
+                        new SettingsService(Path.Combine(settingsDirectory, "settings.json")));
+                    var binding = BindingOperations.GetBindingExpression(window, Window.TopmostProperty);
+                    if (binding is null || window.DataContext is not MainViewModel viewModel)
+                        throw new InvalidOperationException("Topmost is not bound to the view model.");
+
+                    binding.UpdateTarget();
+                    if (window.Topmost)
+                        throw new InvalidOperationException("Topmost should follow its initial false setting.");
+
+                    window.Show();
+                    viewModel.AlwaysOnTop = true;
+                    binding.UpdateTarget();
+                    if (!window.Topmost)
+                        throw new InvalidOperationException("Topmost did not turn on with its setting.");
+
+                    viewModel.AlwaysOnTop = false;
+                    binding.UpdateTarget();
+                    if (window.Topmost)
+                        throw new InvalidOperationException("Topmost did not turn off with its setting.");
+
+                    viewModel.DarkMode = false;
+                    if (((System.Windows.Media.SolidColorBrush)application.Resources["PanelBackground"]).Color
+                        != System.Windows.Media.Colors.White)
+                    {
+                        throw new InvalidOperationException("Light mode did not update the menu surface.");
+                    }
+                    if (((System.Windows.Media.SolidColorBrush)application.Resources[SystemColors.MenuBrushKey]).Color
+                        != System.Windows.Media.Colors.White)
+                    {
+                        throw new InvalidOperationException("Light mode did not update the native menu popup surface.");
+                    }
+
+                    viewModel.DarkMode = true;
+                    if (((System.Windows.Media.SolidColorBrush)application.Resources[SystemColors.MenuBrushKey]).Color
+                        != System.Windows.Media.Color.FromRgb(0x22, 0x23, 0x28))
+                    {
+                        throw new InvalidOperationException("Dark mode did not update the native menu popup surface.");
+                    }
+                }
+                finally
+                {
+                    Directory.Delete(settingsDirectory, recursive: true);
+                }
             }
             catch (Exception exception)
             {

@@ -9,11 +9,13 @@ public sealed class MainViewModel : ViewModelBase
 {
     private ViewerTabViewModel? _selectedTab;
     private bool _alwaysOnTop;
+    private bool _darkMode;
 
     public MainViewModel(AppSettings settings)
     {
         Settings = settings;
         _alwaysOnTop = settings.AlwaysOnTop;
+        _darkMode = settings.DarkMode;
     }
 
     public ObservableCollection<ViewerTabViewModel> Tabs { get; } = [];
@@ -33,6 +35,16 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _alwaysOnTop, value))
                 Settings.AlwaysOnTop = value;
+        }
+    }
+
+    public bool DarkMode
+    {
+        get => _darkMode;
+        set
+        {
+            if (SetProperty(ref _darkMode, value))
+                Settings.DarkMode = value;
         }
     }
 

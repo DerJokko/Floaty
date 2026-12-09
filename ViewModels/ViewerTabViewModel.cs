@@ -12,10 +12,14 @@ public sealed class ViewerTabViewModel : ViewModelBase
         Path = System.IO.Path.GetFullPath(path);
         Kind = kind;
         Title = System.IO.Path.GetFileName(path);
+        FileTypeTitle = System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
+        if (string.IsNullOrEmpty(FileTypeTitle))
+            FileTypeTitle = "FILE";
     }
 
     public string Path { get; }
     public string Title { get; }
+    public string FileTypeTitle { get; }
     public DocumentKind Kind { get; }
     public bool IsImage => Kind == DocumentKind.Image;
     public bool IsPdf => Kind == DocumentKind.Pdf;

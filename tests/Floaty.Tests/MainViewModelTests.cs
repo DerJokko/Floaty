@@ -27,6 +27,7 @@ public sealed class MainViewModelTests
 
             Assert.Equal(2, viewModel.Tabs.Count);
             Assert.True(viewModel.Tabs[0].IsImage);
+            Assert.Equal("PNG", viewModel.Tabs[0].FileTypeTitle);
             Assert.Equal(2, viewModel.Tabs[0].Image!.PixelWidth);
             Assert.True(viewModel.Tabs[1].IsPdf);
             Assert.Equal(Path.GetFullPath(pdfPath), viewModel.SelectedTab!.Path);

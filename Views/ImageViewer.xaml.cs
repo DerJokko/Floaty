@@ -69,8 +69,18 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
 
     private void ScrollHost_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        SetZoom(_zoom * (e.Delta > 0 ? 1.15 : 1 / 1.15));
-        e.Handled = true;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            SetZoom(_zoom * (e.Delta > 0 ? 1.15 : 1 / 1.15));
+            e.Handled = true;
+            return;
+        }
+
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+        {
+            ScrollHost.ScrollToHorizontalOffset(ScrollHost.HorizontalOffset - e.Delta);
+            e.Handled = true;
+        }
     }
 
     private void ScrollHost_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
