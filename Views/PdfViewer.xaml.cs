@@ -3,8 +3,11 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Floaty.Services;
 using Floaty.ViewModels;
 using PdfiumViewer;
@@ -18,10 +21,18 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 {
     private const double ZoomStep = 1.1;
     private CancellationTokenSource? _loadCancellation;
+    private readonly DispatcherTimer _scrollbarHideTimer;
+    private readonly HashSet<ScrollViewer> _scrollViewers = [];
+    private readonly HashSet<ScrollBar> _scrollBars = [];
 
     public PdfViewer()
     {
         InitializeComponent();
+        _scrollbarHideTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(900)
+        };
+        _scrollbarHideTimer.Tick += ScrollbarHideTimer_Tick;
         DependencyPropertyDescriptor
             .FromProperty(PDFViewer.PageProperty, typeof(PDFViewer))
             ?.AddValueChanged(Renderer, (_, _) => UpdatePageLabel());
@@ -91,6 +102,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private async void Viewer_Loaded(object sender, RoutedEventArgs e)
     {
+        AttachScrollHandlers();
         if (DataContext is not ViewerTabViewModel { IsPdf: true } tab || Renderer.Document is not null)
             return;
 
@@ -108,6 +120,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             }
 
             Renderer.Document = document;
+            AttachScrollHandlers();
+            ScheduleScrollbarHide();
             UpdatePageLabel();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -122,6 +136,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Viewer_Unloaded(object sender, RoutedEventArgs e)
     {
+        _scrollbarHideTimer.Stop();
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();
         _loadCancellation = null;
@@ -162,16 +177,141 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Viewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
-        if ((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Control) == 0
-            || Renderer.Document is null)
+        if (Renderer.Document is null)
             return;
 
-        var zoom = Renderer.Zoom;
-        Renderer.FitWidth = false;
-        Renderer.Zoom = e.Delta > 0
-            ? Math.Min(zoom * ZoomStep, Renderer.ZoomMax)
-            : Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
+        var modifiers = System.Windows.Input.Keyboard.Modifiers;
+        if ((modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
+        {
+            var zoom = Renderer.Zoom;
+            Renderer.FitWidth = false;
+            Renderer.Zoom = e.Delta > 0
+                ? Math.Min(zoom * ZoomStep, Renderer.ZoomMax)
+                : Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
+            e.Handled = true;
+            return;
+        }
+
+        if ((modifiers & System.Windows.Input.ModifierKeys.Shift) == 0)
+            return;
+
+        var scrollViewer = _scrollViewers
+            .Where(viewer => viewer.ScrollableWidth > 0)
+            .MaxBy(viewer => viewer.ScrollableWidth);
+        if (scrollViewer is null)
+            return;
+
+        RevealScrollBars();
+        scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
         e.Handled = true;
+    }
+
+    private void AttachScrollHandlers()
+    {
+        foreach (var scrollViewer in FindVisualChildren<ScrollViewer>(Renderer))
+        {
+            if (_scrollViewers.Add(scrollViewer))
+            {
+                scrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;
+                scrollViewer.PreviewMouseMove += ScrollViewer_PreviewMouseMove;
+            }
+
+            foreach (var scrollBar in FindVisualChildren<ScrollBar>(scrollViewer))
+            {
+                if (!_scrollBars.Add(scrollBar))
+                    continue;
+
+                scrollBar.Opacity = 1;
+                scrollBar.Scroll += ScrollBar_Scroll;
+                scrollBar.MouseEnter += ScrollBar_MouseEnter;
+                scrollBar.MouseLeave += ScrollBar_MouseLeave;
+            }
+        }
+    }
+
+    private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.HorizontalChange != 0 || e.VerticalChange != 0)
+            RevealScrollBars();
+    }
+
+    private void ScrollViewer_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (sender is not ScrollViewer scrollViewer)
+            return;
+
+        var point = e.GetPosition(scrollViewer);
+        var nearVerticalBar = scrollViewer.ScrollableHeight > 0
+            && point.X >= scrollViewer.ActualWidth - 16;
+        var nearHorizontalBar = scrollViewer.ScrollableWidth > 0
+            && point.Y >= scrollViewer.ActualHeight - 16;
+        if (nearVerticalBar || nearHorizontalBar)
+            RevealScrollBars();
+    }
+
+    private void ScrollBar_Scroll(object sender, ScrollEventArgs e) => RevealScrollBars();
+
+    private void ScrollBar_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        RevealScrollBars();
+        _scrollbarHideTimer.Stop();
+    }
+
+    private void ScrollBar_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) =>
+        ScheduleScrollbarHide();
+
+    private void RevealScrollBars()
+    {
+        _scrollbarHideTimer.Stop();
+        foreach (var scrollBar in _scrollBars)
+        {
+            scrollBar.BeginAnimation(OpacityProperty, null);
+            scrollBar.IsHitTestVisible = true;
+            scrollBar.Opacity = 1;
+        }
+
+        ScheduleScrollbarHide();
+    }
+
+    private void ScheduleScrollbarHide()
+    {
+        if (_scrollBars.Count == 0)
+            return;
+
+        _scrollbarHideTimer.Stop();
+        _scrollbarHideTimer.Start();
+    }
+
+    private void ScrollbarHideTimer_Tick(object? sender, EventArgs e)
+    {
+        _scrollbarHideTimer.Stop();
+        foreach (var scrollBar in _scrollBars)
+        {
+            if (scrollBar.IsMouseOver)
+                continue;
+
+            var animation = new DoubleAnimation(0, TimeSpan.FromMilliseconds(220));
+            animation.Completed += (_, _) =>
+            {
+                if (!scrollBar.IsMouseOver)
+                    scrollBar.IsHitTestVisible = false;
+            };
+            scrollBar.BeginAnimation(OpacityProperty, animation);
+        }
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root)
+        where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var child = VisualTreeHelper.GetChild(root, index);
+            if (child is T match)
+                yield return match;
+
+            foreach (var descendant in FindVisualChildren<T>(child))
+                yield return descendant;
+        }
     }
 
     private void CopyText_Click(object sender, RoutedEventArgs e)
