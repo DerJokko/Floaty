@@ -169,6 +169,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         }
     }
 
+    private void Capture_Click(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(ViewerCaptureEvents.CaptureRequestedEvent, this));
+
     private void PageNumber_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key != System.Windows.Input.Key.Enter || !int.TryParse(PageNumber.Text, out var page))

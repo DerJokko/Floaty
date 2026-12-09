@@ -12,6 +12,7 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     private double _zoom = 1;
     private Point _lastPanPoint;
     private bool _isPanning;
+    private bool _isFit = true;
 
     public ImageViewer()
     {
@@ -56,82 +57,124 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
         return crop;
     }
 
-    private void Fit_Click(object sender, RoutedEventArgs e) => SetZoom(1);
+    private void Fit_Click(object sender, RoutedEventArgs e)
+    {
+        _isFit = true;
+        SetZoom(1);
+        PanTransform.X = 0;
+        PanTransform.Y = 0;
+    }
 
     private void ActualSize_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is ViewerTabViewModel { Image: { } image })
         {
-            var scale = Math.Min(ScrollHost.ViewportWidth / image.PixelWidth, ScrollHost.ViewportHeight / image.PixelHeight);
+            var scale = Math.Min(PanHost.ActualWidth / image.PixelWidth, PanHost.ActualHeight / image.PixelHeight);
+            _isFit = false;
             SetZoom(scale > 0 ? 1 / scale : 1);
+            PanTransform.X = 0;
+            PanTransform.Y = 0;
         }
     }
 
-    private void ScrollHost_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    private void Capture_Click(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(ViewerCaptureEvents.CaptureRequestedEvent, this));
+
+    private void ImageViewer_Loaded(object sender, RoutedEventArgs e) => UpdateZoomLabel();
+
+    private void PanHost_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateZoomLabel();
+
+    private void PanHost_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
         if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
         {
-            var position = e.GetPosition(ScrollHost);
+            var position = e.GetPosition(PanHost);
             ZoomAt(_zoom * (e.Delta > 0 ? 1.15 : 1 / 1.15), position);
             e.Handled = true;
             return;
         }
 
-        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
-        {
-            ScrollHost.ScrollToHorizontalOffset(ScrollHost.HorizontalOffset - e.Delta);
-            e.Handled = true;
-        }
-    }
-
-    private void ScrollHost_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (_zoom <= 1.01)
+        if (_isFit)
             return;
 
-        _isPanning = true;
-        _lastPanPoint = e.GetPosition(ScrollHost);
-        ScrollHost.CaptureMouse();
-        ScrollHost.Cursor = Cursors.SizeAll;
+        if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+        {
+            PanTransform.X += e.Delta / 3d;
+            e.Handled = true;
+            return;
+        }
+
+        PanTransform.Y += e.Delta / 3d;
         e.Handled = true;
     }
 
-    private void ScrollHost_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    private void PanHost_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
-        _isPanning = false;
-        ScrollHost.ReleaseMouseCapture();
-        ScrollHost.Cursor = Cursors.Arrow;
+        if (_isFit)
+            return;
+
+        _isPanning = true;
+        _lastPanPoint = e.GetPosition(PanHost);
+        PanHost.CaptureMouse();
+        PanHost.Cursor = Cursors.SizeAll;
+        e.Handled = true;
     }
 
-    private void ScrollHost_PreviewMouseMove(object sender, MouseEventArgs e)
+    private void PanHost_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isPanning = false;
+        PanHost.ReleaseMouseCapture();
+        PanHost.Cursor = Cursors.Arrow;
+    }
+
+    private void PanHost_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         if (!_isPanning)
             return;
 
-        var current = e.GetPosition(ScrollHost);
-        ScrollHost.ScrollToHorizontalOffset(ScrollHost.HorizontalOffset - (current.X - _lastPanPoint.X));
-        ScrollHost.ScrollToVerticalOffset(ScrollHost.VerticalOffset - (current.Y - _lastPanPoint.Y));
+        var current = e.GetPosition(PanHost);
+        PanTransform.X += current.X - _lastPanPoint.X;
+        PanTransform.Y += current.Y - _lastPanPoint.Y;
         _lastPanPoint = current;
     }
 
     private void SetZoom(double zoom)
     {
-        _zoom = Math.Clamp(zoom, 0.1, 10);
+        _zoom = Math.Clamp(zoom, 0.1, GetMaximumZoom());
         ZoomTransform.ScaleX = _zoom;
         ZoomTransform.ScaleY = _zoom;
-        ZoomLabel.Text = $"{_zoom:P0}";
+        UpdateZoomLabel();
     }
 
     private void ZoomAt(double zoom, Point position)
     {
-        var newZoom = Math.Clamp(zoom, 0.1, 10);
+        var newZoom = Math.Clamp(zoom, 0.1, GetMaximumZoom());
         var scale = newZoom / _zoom;
-        var horizontalOffset = (ScrollHost.HorizontalOffset + position.X) * scale - position.X;
-        var verticalOffset = (ScrollHost.VerticalOffset + position.Y) * scale - position.Y;
+        var oldCenter = new Point(
+            PanHost.ActualWidth * (1 - _zoom) / 2,
+            PanHost.ActualHeight * (1 - _zoom) / 2);
+        var newCenter = new Point(
+            PanHost.ActualWidth * (1 - newZoom) / 2,
+            PanHost.ActualHeight * (1 - newZoom) / 2);
+        var newTranslation = new Point(
+            position.X - newCenter.X - (position.X - oldCenter.X - PanTransform.X) * scale,
+            position.Y - newCenter.Y - (position.Y - oldCenter.Y - PanTransform.Y) * scale);
 
+        _isFit = false;
         SetZoom(newZoom);
-        ScrollHost.UpdateLayout();
-        ScrollHost.ScrollToHorizontalOffset(horizontalOffset);
-        ScrollHost.ScrollToVerticalOffset(verticalOffset);
+        PanTransform.X = newTranslation.X;
+        PanTransform.Y = newTranslation.Y;
     }
+
+    private double GetFitScale()
+    {
+        if (SourceImage.Source is not BitmapSource source || PanHost.ActualWidth <= 0 || PanHost.ActualHeight <= 0)
+            return 1;
+
+        return Math.Min(PanHost.ActualWidth / source.PixelWidth, PanHost.ActualHeight / source.PixelHeight);
+    }
+
+    private double GetMaximumZoom() => Math.Max(2, 1 / GetFitScale());
+
+    private void UpdateZoomLabel() => ZoomLabel.Text = $"{_zoom * GetFitScale():P0}";
 }

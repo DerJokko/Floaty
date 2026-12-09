@@ -40,6 +40,22 @@
                 <Button Content="+" Click="ZoomIn_Click" ToolTip="Vergrößern" Padding="7,3" />
                 <Button Content="Fit" Click="Fit_Click" ToolTip="PDF-Seite an die Fensterbreite anpassen" Padding="7,3" />
                 <Button Content="Kopieren" Click="CopyText_Click" ToolTip="Auswahl oder aktuelle Seite kopieren" Padding="7,3" />
+                <Button Click="Capture_Click" ToolTip="Bereich aufnehmen" Padding="7,3">
+                    <Viewbox Width="16" Height="16">
+                        <Grid Width="16" Height="16">
+                            <Path Data="M2,4 L5,4 L6.5,2 L10.5,2 L12,4 L14,4 Q16,4 16,6 L16,13 Q16,15 14,15 L2,15 Q0,15 0,13 L0,6 Q0,4 2,4 Z"
+                                  Stroke="{DynamicResource ForegroundBrush}"
+                                  StrokeThickness="1.2"
+                                  Fill="Transparent" />
+                            <Ellipse Width="5"
+                                     Height="5"
+                                     Stroke="{DynamicResource ForegroundBrush}"
+                                     StrokeThickness="1.2"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                        </Grid>
+                    </Viewbox>
+                </Button>
             </StackPanel>
         </Border>
         <TextBlock x:Name="ErrorLabel"

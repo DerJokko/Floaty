@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     public MainWindow(AppSettings settings, SettingsService settingsService)
     {
         InitializeComponent();
+        AddHandler(ViewerCaptureEvents.CaptureRequestedEvent, new RoutedEventHandler(Viewer_CaptureRequested));
         WireTabContextMenuHandlers();
         _settingsService = settingsService;
         _viewModel = new MainViewModel(settings);
@@ -328,6 +329,12 @@ public partial class MainWindow : Window
     }
 
     private void StartCapture_Click(object sender, RoutedEventArgs e) => StartCapture();
+
+    private void Viewer_CaptureRequested(object sender, RoutedEventArgs e)
+    {
+        StartCapture();
+        e.Handled = true;
+    }
 
     private void StartCapture()
     {
