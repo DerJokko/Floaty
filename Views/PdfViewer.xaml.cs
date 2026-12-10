@@ -6,6 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Threading;
 using Floaty.Services;
 using Floaty.ViewModels;
 using PdfiumViewer;
@@ -20,11 +22,53 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private const double ZoomStep = 1.1;
     private CancellationTokenSource? _loadCancellation;
     private readonly HashSet<ScrollViewer> _scrollViewers = [];
+    private readonly HashSet<int> _activeTouchIds = [];
+    private readonly DispatcherTimer _wheelZoomTimer;
+    private readonly DispatcherTimer _zoomOffsetTimer;
+    private readonly DispatcherTimer _touchLongPressTimer;
     private bool _fitToWidth;
+    private double? _pendingWheelZoom;
+    private ScrollViewer? _pendingWheelZoomScrollViewer;
+    private Point _pendingWheelZoomAnchor;
+    private ScrollViewer? _pendingZoomScrollViewer;
+    private double _pendingZoomHorizontalOffset;
+    private double _pendingZoomVerticalOffset;
+    private double _touchStartZoom;
+    private double _touchZoomScale = 1;
+    private UIElement? _touchPreviewElement;
+    private Transform? _touchPreviewOriginalTransform;
+    private ScaleTransform? _touchPreviewScaleTransform;
+    private Point _touchPreviewAnchor;
+    private Point _touchPreviewTransformCenter;
+    private int? _touchSelectionId;
+    private Point _touchSelectionStartPoint;
+    private int _touchSelectionPageIndex = -1;
+    private int _touchSelectionStartIndex = -1;
+    private int _touchSelectionEndIndex = -1;
+    private bool _isTouchSelecting;
+    private bool _isTouchSelectionArmed;
+    private bool _hasSelectionHandles;
+    private Point _touchSelectionStartHandlePosition;
+    private Point _touchSelectionEndHandlePosition;
 
     public PdfViewer()
     {
         InitializeComponent();
+        _wheelZoomTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(220)
+        };
+        _wheelZoomTimer.Tick += WheelZoomTimer_Tick;
+        _zoomOffsetTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(40)
+        };
+        _zoomOffsetTimer.Tick += ZoomOffsetTimer_Tick;
+        _touchLongPressTimer = new DispatcherTimer(DispatcherPriority.Input)
+        {
+            Interval = TimeSpan.FromMilliseconds(450)
+        };
+        _touchLongPressTimer.Tick += TouchLongPressTimer_Tick;
         DependencyPropertyDescriptor
             .FromProperty(PDFViewer.PageProperty, typeof(PDFViewer))
             ?.AddValueChanged(Renderer, (_, _) => UpdatePageLabel());
@@ -128,6 +172,20 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Viewer_Unloaded(object sender, RoutedEventArgs e)
     {
+        _wheelZoomTimer.Stop();
+        _zoomOffsetTimer.Stop();
+        _touchLongPressTimer.Stop();
+        _pendingWheelZoom = null;
+        _pendingWheelZoomScrollViewer = null;
+        _pendingZoomScrollViewer = null;
+        RestoreTouchPreviewScale();
+        _activeTouchIds.Clear();
+        _touchSelectionId = null;
+        _isTouchSelecting = false;
+        _isTouchSelectionArmed = false;
+        _hasSelectionHandles = false;
+        _touchZoomScale = 1;
+        TouchSelectionOverlay.Children.Clear();
         _loadCancellation?.Cancel();
         _loadCancellation?.Dispose();
         _loadCancellation = null;
@@ -152,22 +210,24 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e)
     {
+        ApplyPendingWheelZoom();
         _fitToWidth = false;
-        var zoom = Renderer.Zoom;
-        Renderer.FitWidth = false;
-        Renderer.Zoom = Math.Min(zoom * ZoomStep, Renderer.ZoomMax);
+        ZoomAt(Math.Min(Renderer.Zoom * ZoomStep, Renderer.ZoomMax), GetViewportCenter());
     }
 
     private void ZoomOut_Click(object sender, RoutedEventArgs e)
     {
+        ApplyPendingWheelZoom();
         _fitToWidth = false;
-        var zoom = Renderer.Zoom;
-        Renderer.FitWidth = false;
-        Renderer.Zoom = Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
+        ZoomAt(Math.Max(Renderer.Zoom / ZoomStep, Renderer.ZoomMin), GetViewportCenter());
     }
 
     private void Fit_Click(object sender, RoutedEventArgs e)
     {
+        _wheelZoomTimer.Stop();
+        _pendingWheelZoom = null;
+        ApplyPendingZoomOffsets();
+        RestoreTouchPreviewScale();
         _fitToWidth = true;
         AttachScrollHandlers();
         FitToAvailableWidth();
@@ -210,12 +270,22 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         var modifiers = System.Windows.Input.Keyboard.Modifiers;
         if ((modifiers & System.Windows.Input.ModifierKeys.Control) != 0)
         {
-            _fitToWidth = false;
-            var zoom = Renderer.Zoom;
-            Renderer.FitWidth = false;
-            Renderer.Zoom = e.Delta > 0
-                ? Math.Min(zoom * ZoomStep, Renderer.ZoomMax)
-                : Math.Max(zoom / ZoomStep, Renderer.ZoomMin);
+            AttachScrollHandlers();
+            var zoomScrollViewer = GetPrimaryScrollViewer();
+            if (zoomScrollViewer is not null)
+            {
+                var zoom = _pendingWheelZoom ?? Renderer.Zoom;
+                _pendingWheelZoom = Math.Clamp(
+                    zoom * Math.Pow(ZoomStep, e.Delta / 120d),
+                    Renderer.ZoomMin,
+                    Renderer.ZoomMax);
+                _pendingWheelZoomScrollViewer = zoomScrollViewer;
+                _pendingWheelZoomAnchor = e.GetPosition(zoomScrollViewer);
+                _fitToWidth = false;
+                _wheelZoomTimer.Stop();
+                _wheelZoomTimer.Start();
+            }
+
             e.Handled = true;
             return;
         }
@@ -233,22 +303,105 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         e.Handled = true;
     }
 
+    private void WheelZoomTimer_Tick(object? sender, EventArgs e) => ApplyPendingWheelZoom();
+
+    private void ApplyPendingWheelZoom()
+    {
+        _wheelZoomTimer.Stop();
+        if (_pendingWheelZoom is not { } zoom || _pendingWheelZoomScrollViewer is not { } scrollViewer)
+            return;
+
+        _pendingWheelZoom = null;
+        _pendingWheelZoomScrollViewer = null;
+        ZoomAt(zoom, scrollViewer, _pendingWheelZoomAnchor);
+    }
+
+    private void ZoomAt(double zoom, Point viewportPosition)
+    {
+        AttachScrollHandlers();
+        if (GetPrimaryScrollViewer() is { } scrollViewer)
+            ZoomAt(zoom, scrollViewer, viewportPosition);
+    }
+
+    private void ZoomAt(double zoom, ScrollViewer scrollViewer, Point viewportPosition)
+    {
+        if (Renderer.Document is null)
+            return;
+
+        var targetZoom = Math.Clamp(zoom, Renderer.ZoomMin, Renderer.ZoomMax);
+        var zoomRatio = targetZoom / Renderer.Zoom;
+        if (Math.Abs(zoomRatio - 1) < 0.0001)
+            return;
+
+        var previousHorizontalOffset = ReferenceEquals(_pendingZoomScrollViewer, scrollViewer)
+            ? _pendingZoomHorizontalOffset
+            : scrollViewer.HorizontalOffset;
+        var previousVerticalOffset = ReferenceEquals(_pendingZoomScrollViewer, scrollViewer)
+            ? _pendingZoomVerticalOffset
+            : scrollViewer.VerticalOffset;
+        _pendingZoomScrollViewer = scrollViewer;
+        _pendingZoomHorizontalOffset =
+            (previousHorizontalOffset + viewportPosition.X) * zoomRatio - viewportPosition.X;
+        _pendingZoomVerticalOffset =
+            (previousVerticalOffset + viewportPosition.Y) * zoomRatio - viewportPosition.Y;
+        _zoomOffsetTimer.Stop();
+        _zoomOffsetTimer.Start();
+
+        _fitToWidth = false;
+        Renderer.FitWidth = false;
+        Renderer.Zoom = targetZoom;
+    }
+
+    private void ZoomOffsetTimer_Tick(object? sender, EventArgs e) => ApplyPendingZoomOffsets();
+
+    private void ApplyPendingZoomOffsets()
+    {
+        _zoomOffsetTimer.Stop();
+        if (_pendingZoomScrollViewer is not { } scrollViewer)
+            return;
+
+        var horizontalOffset = _pendingZoomHorizontalOffset;
+        var verticalOffset = _pendingZoomVerticalOffset;
+        _pendingZoomScrollViewer = null;
+        scrollViewer.ScrollToHorizontalOffset(horizontalOffset);
+        scrollViewer.ScrollToVerticalOffset(verticalOffset);
+    }
+
+    private ScrollViewer? GetPrimaryScrollViewer() =>
+        _scrollViewers
+            .OrderByDescending(viewer => viewer.ScrollableWidth + viewer.ScrollableHeight)
+            .FirstOrDefault();
+
+    private Point GetViewportCenter()
+    {
+        AttachScrollHandlers();
+        var scrollViewer = GetPrimaryScrollViewer();
+        return scrollViewer is null
+            ? new Point(Renderer.ActualWidth / 2, Renderer.ActualHeight / 2)
+            : new Point(scrollViewer.ViewportWidth / 2, scrollViewer.ViewportHeight / 2);
+    }
+
     private void Renderer_ManipulationStarting(object sender, ManipulationStartingEventArgs e)
     {
+        ApplyPendingWheelZoom();
         e.ManipulationContainer = Renderer;
         e.Mode = ManipulationModes.Scale | ManipulationModes.Translate;
+        _touchStartZoom = Renderer.Zoom;
+        _touchZoomScale = 1;
+        _touchPreviewAnchor = new Point(double.NaN, double.NaN);
         e.Handled = true;
     }
 
     private void Renderer_ManipulationDelta(object sender, ManipulationDeltaEventArgs e)
     {
-        if (Renderer.Document is null)
+        if (Renderer.Document is null || _activeTouchIds.Count < 2)
+        {
+            e.Handled = true;
             return;
+        }
 
         AttachScrollHandlers();
-        var scrollViewer = _scrollViewers
-            .OrderByDescending(viewer => viewer.ScrollableWidth + viewer.ScrollableHeight)
-            .FirstOrDefault();
+        var scrollViewer = GetPrimaryScrollViewer();
         if (scrollViewer is null)
             return;
 
@@ -256,9 +409,10 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         var scale = (delta.Scale.X + delta.Scale.Y) / 2;
         if (Math.Abs(scale - 1) > 0.001)
         {
-            _fitToWidth = false;
-            Renderer.FitWidth = false;
-            Renderer.Zoom = Math.Clamp(Renderer.Zoom * scale, Renderer.ZoomMin, Renderer.ZoomMax);
+            var minimumScale = Renderer.ZoomMin / _touchStartZoom;
+            var maximumScale = Renderer.ZoomMax / _touchStartZoom;
+            _touchZoomScale = Math.Clamp(_touchZoomScale * scale, minimumScale, maximumScale);
+            ApplyTouchPreviewScale(scrollViewer, _touchZoomScale, e.ManipulationOrigin);
         }
 
         if (Math.Abs(delta.Translation.X) > 0.01)
@@ -267,6 +421,374 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Translation.Y);
 
         e.Handled = true;
+    }
+
+    private void Renderer_ManipulationCompleted(object sender, ManipulationCompletedEventArgs e)
+    {
+        var targetZoom = _touchStartZoom * _touchZoomScale;
+        RestoreTouchPreviewScale();
+        if (_touchZoomScale > 1.001 || _touchZoomScale < 0.999)
+        {
+            var scrollViewer = GetPrimaryScrollViewer();
+            if (scrollViewer is not null)
+            {
+                var anchor = double.IsNaN(_touchPreviewAnchor.X)
+                    ? new Point(scrollViewer.ViewportWidth / 2, scrollViewer.ViewportHeight / 2)
+                    : Renderer.TranslatePoint(_touchPreviewAnchor, scrollViewer);
+                ZoomAt(targetZoom, scrollViewer, anchor);
+            }
+        }
+
+        _touchZoomScale = 1;
+        e.Handled = true;
+    }
+
+    private void ApplyTouchPreviewScale(ScrollViewer scrollViewer, double scale, Point rendererAnchor)
+    {
+        if (_touchPreviewScaleTransform is null)
+        {
+            var presenter = scrollViewer.Template.FindName("PART_ScrollContentPresenter", scrollViewer)
+                as ScrollContentPresenter;
+            if (presenter is null || VisualTreeHelper.GetChildrenCount(presenter) == 0)
+                return;
+
+            _touchPreviewElement = VisualTreeHelper.GetChild(presenter, 0) as UIElement;
+            if (_touchPreviewElement is null)
+                return;
+
+            _touchPreviewOriginalTransform = _touchPreviewElement.RenderTransform;
+            var transformGroup = new TransformGroup();
+            if (_touchPreviewOriginalTransform is not null)
+                transformGroup.Children.Add(_touchPreviewOriginalTransform);
+            _touchPreviewScaleTransform = new ScaleTransform();
+            transformGroup.Children.Add(_touchPreviewScaleTransform);
+            _touchPreviewElement.RenderTransform = transformGroup;
+            _touchPreviewAnchor = rendererAnchor;
+            _touchPreviewTransformCenter = Renderer.TranslatePoint(rendererAnchor, _touchPreviewElement);
+        }
+
+        _touchPreviewScaleTransform.CenterX = _touchPreviewTransformCenter.X;
+        _touchPreviewScaleTransform.CenterY = _touchPreviewTransformCenter.Y;
+        _touchPreviewScaleTransform.ScaleX = scale;
+        _touchPreviewScaleTransform.ScaleY = scale;
+    }
+
+    private void RestoreTouchPreviewScale()
+    {
+        if (_touchPreviewElement is not null && _touchPreviewOriginalTransform is not null)
+            _touchPreviewElement.RenderTransform = _touchPreviewOriginalTransform;
+
+        _touchPreviewElement = null;
+        _touchPreviewOriginalTransform = null;
+        _touchPreviewScaleTransform = null;
+    }
+
+    private void Renderer_PreviewTouchDown(object sender, TouchEventArgs e)
+    {
+        _activeTouchIds.Add(e.TouchDevice.Id);
+        if (_activeTouchIds.Count == 1)
+        {
+            _touchSelectionId = e.TouchDevice.Id;
+            _touchSelectionStartPoint = e.GetTouchPoint(Renderer).Position;
+            _isTouchSelecting = false;
+            _isTouchSelectionArmed = false;
+            if (TryHitSelectionHandle(_touchSelectionStartPoint, out var isStartHandle))
+            {
+                var lowerIndex = Math.Min(_touchSelectionStartIndex, _touchSelectionEndIndex);
+                var upperIndex = Math.Max(_touchSelectionStartIndex, _touchSelectionEndIndex);
+                _touchSelectionStartIndex = isStartHandle ? upperIndex : lowerIndex;
+                _touchSelectionEndIndex = isStartHandle ? lowerIndex : upperIndex;
+                _isTouchSelecting = true;
+                _isTouchSelectionArmed = true;
+                DrawTouchSelection();
+                return;
+            }
+
+            _touchLongPressTimer.Stop();
+            _touchLongPressTimer.Start();
+            return;
+        }
+
+        _touchLongPressTimer.Stop();
+        _touchSelectionId = null;
+        _isTouchSelecting = false;
+        _isTouchSelectionArmed = false;
+        TouchSelectionOverlay.Children.Clear();
+        _touchSelectionPageIndex = -1;
+        _touchSelectionStartIndex = -1;
+        _touchSelectionEndIndex = -1;
+        _hasSelectionHandles = false;
+    }
+
+    private void Renderer_PreviewTouchMove(object sender, TouchEventArgs e)
+    {
+        if (_activeTouchIds.Count != 1 || _touchSelectionId != e.TouchDevice.Id)
+            return;
+
+        var point = e.GetTouchPoint(Renderer).Position;
+        if (!_isTouchSelectionArmed)
+        {
+            e.Handled = true;
+            if ((point - _touchSelectionStartPoint).Length >= 8)
+                _touchLongPressTimer.Stop();
+            return;
+        }
+
+        if (!_isTouchSelecting && (point - _touchSelectionStartPoint).Length >= 6)
+        {
+            _isTouchSelecting = true;
+            BeginTouchTextSelection(_touchSelectionStartPoint);
+        }
+
+        if (_isTouchSelecting)
+        {
+            UpdateTouchTextSelection(point);
+            e.Handled = true;
+        }
+    }
+
+    private void Renderer_PreviewTouchUp(object sender, TouchEventArgs e)
+    {
+        _touchLongPressTimer.Stop();
+        if (_touchSelectionId == e.TouchDevice.Id && _isTouchSelecting)
+        {
+            UpdateTouchTextSelection(e.GetTouchPoint(Renderer).Position);
+            CopyTouchSelection();
+            e.Handled = true;
+        }
+
+        _activeTouchIds.Remove(e.TouchDevice.Id);
+        if (_activeTouchIds.Count == 0)
+        {
+            _touchSelectionId = null;
+            _isTouchSelecting = false;
+            _isTouchSelectionArmed = false;
+        }
+    }
+
+    private void TouchLongPressTimer_Tick(object? sender, EventArgs e)
+    {
+        _touchLongPressTimer.Stop();
+        if (_activeTouchIds.Count == 1 && _touchSelectionId is not null)
+            _isTouchSelectionArmed = true;
+    }
+
+    private bool TryHitSelectionHandle(Point rendererPoint, out bool isStartHandle)
+    {
+        isStartHandle = false;
+        if (!_hasSelectionHandles)
+            return false;
+
+        var point = Renderer.TranslatePoint(rendererPoint, TouchSelectionOverlay);
+        const double hitRadius = 22;
+        var startDistance = (point - _touchSelectionStartHandlePosition).Length;
+        var endDistance = (point - _touchSelectionEndHandlePosition).Length;
+        if (startDistance > hitRadius && endDistance > hitRadius)
+            return false;
+
+        isStartHandle = startDistance <= endDistance;
+        return true;
+    }
+
+    private void BeginTouchTextSelection(Point startPoint)
+    {
+        TouchSelectionOverlay.Children.Clear();
+        _hasSelectionHandles = false;
+        _touchSelectionPageIndex = -1;
+        _touchSelectionStartIndex = -1;
+        _touchSelectionEndIndex = -1;
+        if (!TryGetPageAt(startPoint, out var pageIndex, out var image, out var imagePoint))
+            return;
+
+        var page = Renderer.Document?.Pages[pageIndex];
+        if (page is null)
+            return;
+
+        var charIndex = GetCharacterIndex(page, image, imagePoint);
+        if (charIndex < 0)
+            return;
+
+        _touchSelectionPageIndex = pageIndex;
+        _touchSelectionStartIndex = charIndex;
+        _touchSelectionEndIndex = charIndex;
+        DrawTouchSelection();
+    }
+
+    private void UpdateTouchTextSelection(Point rendererPoint)
+    {
+        if (_touchSelectionPageIndex < 0
+            || Renderer.Document is not { } document
+            || _touchSelectionPageIndex >= document.PageCount)
+        {
+            return;
+        }
+
+        var container = Renderer.ItemContainerGenerator.ContainerFromIndex(_touchSelectionPageIndex);
+        var image = container is null ? null : FindPageImage(container);
+        if (image is null || image.ActualWidth <= 0 || image.ActualHeight <= 0)
+            return;
+
+        var imagePoint = Renderer.TranslatePoint(rendererPoint, image);
+        imagePoint.X = Math.Clamp(imagePoint.X, 0, image.ActualWidth);
+        imagePoint.Y = Math.Clamp(imagePoint.Y, 0, image.ActualHeight);
+        var charIndex = GetCharacterIndex(document.Pages[_touchSelectionPageIndex], image, imagePoint);
+        if (charIndex < 0)
+            return;
+
+        _touchSelectionEndIndex = charIndex;
+        DrawTouchSelection();
+    }
+
+    private bool TryGetPageAt(Point rendererPoint, out int pageIndex, out WpfImage image, out Point imagePoint)
+    {
+        if (Renderer.Document is { } document)
+        {
+            for (var index = 0; index < document.PageCount; index++)
+            {
+                var container = Renderer.ItemContainerGenerator.ContainerFromIndex(index);
+                var candidate = container is null ? null : FindPageImage(container);
+                if (candidate is null || candidate.ActualWidth <= 0 || candidate.ActualHeight <= 0)
+                    continue;
+
+                var point = Renderer.TranslatePoint(rendererPoint, candidate);
+                if (point.X < 0 || point.Y < 0
+                    || point.X > candidate.ActualWidth || point.Y > candidate.ActualHeight)
+                {
+                    continue;
+                }
+
+                pageIndex = index;
+                image = candidate;
+                imagePoint = point;
+                return true;
+            }
+        }
+
+        pageIndex = -1;
+        image = null!;
+        imagePoint = default;
+        return false;
+    }
+
+    private static int GetCharacterIndex(PdfPage page, WpfImage image, Point imagePoint)
+    {
+        var pageSize = page.Size;
+        var scaleX = image.ActualWidth / pageSize.Width;
+        var scaleY = image.ActualHeight / pageSize.Height;
+        if (scaleX <= 0 || scaleY <= 0)
+            return -1;
+
+        var pagePoint = page.DeviceToPage(new Point(imagePoint.X / scaleX, imagePoint.Y / scaleY));
+        return page.GetCharIndexAtPos(pagePoint.X, pagePoint.Y, 5, 5);
+    }
+
+    private void DrawTouchSelection()
+    {
+        TouchSelectionOverlay.Children.Clear();
+        _hasSelectionHandles = false;
+        if (Renderer.Document is not { } document
+            || _touchSelectionPageIndex < 0
+            || _touchSelectionStartIndex < 0
+            || _touchSelectionEndIndex < 0)
+        {
+            return;
+        }
+
+        var container = Renderer.ItemContainerGenerator.ContainerFromIndex(_touchSelectionPageIndex);
+        var image = container is null ? null : FindPageImage(container);
+        if (image is null || image.ActualWidth <= 0 || image.ActualHeight <= 0)
+            return;
+
+        var page = document.Pages[_touchSelectionPageIndex];
+        var startIndex = Math.Min(_touchSelectionStartIndex, _touchSelectionEndIndex);
+        var endIndex = Math.Max(_touchSelectionStartIndex, _touchSelectionEndIndex);
+        var characterCount = Math.Abs(_touchSelectionEndIndex - _touchSelectionStartIndex) + 1;
+        var scaleX = image.ActualWidth / page.Size.Width;
+        var scaleY = image.ActualHeight / page.Size.Height;
+        var bounds = page.GetTextBounds(startIndex, characterCount);
+        foreach (var bound in bounds)
+        {
+            var topLeft = image.TranslatePoint(new Point(bound.Left * scaleX, bound.Top * scaleY), TouchSelectionOverlay);
+            var bottomRight = image.TranslatePoint(new Point(bound.Right * scaleX, bound.Bottom * scaleY), TouchSelectionOverlay);
+            var rect = new Rect(topLeft, bottomRight);
+            var highlight = new Rectangle
+            {
+                Width = rect.Width,
+                Height = rect.Height,
+                Fill = Renderer.SelectionBrush,
+                Stroke = Renderer.SelectionBorderBrush,
+                StrokeThickness = Renderer.SelectionBorderThickness
+            };
+            Canvas.SetLeft(highlight, rect.Left);
+            Canvas.SetTop(highlight, rect.Top);
+            TouchSelectionOverlay.Children.Add(highlight);
+        }
+
+        var startBounds = page.GetTextBounds(startIndex, 1);
+        var endBounds = page.GetTextBounds(endIndex, 1);
+        if (startBounds.Count == 0 || endBounds.Count == 0)
+            return;
+
+        var startAnchor = image.TranslatePoint(
+            new Point(startBounds[0].Left * scaleX, startBounds[0].Bottom * scaleY),
+            TouchSelectionOverlay);
+        var endAnchor = image.TranslatePoint(
+            new Point(endBounds[^1].Right * scaleX, endBounds[^1].Bottom * scaleY),
+            TouchSelectionOverlay);
+        _touchSelectionStartHandlePosition = AddTouchSelectionHandle(startAnchor);
+        _touchSelectionEndHandlePosition = AddTouchSelectionHandle(endAnchor);
+        _hasSelectionHandles = true;
+    }
+
+    private Point AddTouchSelectionHandle(Point textAnchor)
+    {
+        var center = new Point(textAnchor.X, textAnchor.Y + 9);
+        var stem = new Line
+        {
+            X1 = textAnchor.X,
+            Y1 = textAnchor.Y,
+            X2 = center.X,
+            Y2 = center.Y,
+            Stroke = Renderer.SelectionBorderBrush,
+            StrokeThickness = 2
+        };
+        TouchSelectionOverlay.Children.Add(stem);
+
+        const double diameter = 12;
+        var handle = new Ellipse
+        {
+            Width = diameter,
+            Height = diameter,
+            Fill = Renderer.SelectionBorderBrush,
+            Stroke = Brushes.White,
+            StrokeThickness = 1.5
+        };
+        Canvas.SetLeft(handle, center.X - diameter / 2);
+        Canvas.SetTop(handle, center.Y - diameter / 2);
+        TouchSelectionOverlay.Children.Add(handle);
+        return center;
+    }
+
+    private void CopyTouchSelection()
+    {
+        if (Renderer.Document is not { } document
+            || _touchSelectionPageIndex < 0
+            || _touchSelectionStartIndex < 0
+            || _touchSelectionEndIndex < 0)
+        {
+            return;
+        }
+
+        var startIndex = Math.Min(_touchSelectionStartIndex, _touchSelectionEndIndex);
+        var characterCount = Math.Abs(_touchSelectionEndIndex - _touchSelectionStartIndex) + 1;
+        try
+        {
+            ClipboardService.CopyText(document.Pages[_touchSelectionPageIndex].GetText(startIndex, characterCount));
+        }
+        catch (Exception exception)
+        {
+            ShowClipboardError(exception);
+        }
     }
 
     private void AttachScrollHandlers()
@@ -281,7 +803,17 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
                     is ScrollContentPresenter presenter)
             {
                 presenter.SizeChanged += ScrollContentPresenter_SizeChanged;
+                scrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;
             }
+        }
+    }
+
+    private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (ReferenceEquals(sender, _pendingZoomScrollViewer)
+            && (Math.Abs(e.ExtentWidthChange) > 0.01 || Math.Abs(e.ExtentHeightChange) > 0.01))
+        {
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(ApplyPendingZoomOffsets));
         }
     }
 

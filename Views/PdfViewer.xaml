@@ -127,7 +127,15 @@
                        SelectionBorderThickness="1"
                        IsManipulationEnabled="True"
                        ManipulationStarting="Renderer_ManipulationStarting"
-                       ManipulationDelta="Renderer_ManipulationDelta" />
+                       ManipulationDelta="Renderer_ManipulationDelta"
+                       ManipulationCompleted="Renderer_ManipulationCompleted"
+                       PreviewTouchDown="Renderer_PreviewTouchDown"
+                       PreviewTouchMove="Renderer_PreviewTouchMove"
+                       PreviewTouchUp="Renderer_PreviewTouchUp" />
+        <Canvas x:Name="TouchSelectionOverlay"
+                Panel.ZIndex="1"
+                IsHitTestVisible="False"
+                ClipToBounds="True" />
         <Border Panel.ZIndex="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
