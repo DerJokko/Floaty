@@ -8,8 +8,9 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 - Fenster über freie Bereiche der Kopfzeile oder optionale Move-Griffe unten links und rechts verschieben
 - Schwebende Bild- und PDF-Leisten mit Fit/Zoom sowie Kamera-Schaltfläche für Bereichsaufnahmen; über die Kopfzeile ein- und ausblendbar
 - Bild-Fit setzt Zoom und Schwenkung zurück; Strg+Mausrad zoomt bis zur Originalauflösung (bei kleinen Bildern bis 2× Fit), Shift+Mausrad scrollt horizontal und Ziehen verschiebt das Bild
-- Auf Touchscreens lassen sich Bilder und PDFs mit zwei Fingern diagonal verschieben und per Pinch-Geste zoomen
-- Auf PDFs markiert und kopiert Gedrückthalten mit anschließendem Ziehen Text; Auswahlgriffe an den Enden ändern die Markierung. Schnelles PDF-Zoomen wird gebündelt, damit Render-Animationen nicht gegeneinander springen
+- Auf Touchscreens lassen sich Bilder und PDFs mit einem Finger verschieben, mit zwei Fingern diagonal scrollen und per Pinch-Geste zoomen
+- Auf PDFs markiert und kopiert Gedrückthalten mit anschließendem Ziehen Text; Auswahlgriffe an den Enden ändern die Markierung, ein Tippen außerhalb der Griffe hebt sie auf. Schnelles PDF-Zoomen wird gebündelt, damit Render-Animationen nicht gegeneinander springen
+- Die Bereichsaufnahme lässt sich per Maus oder Finger aufziehen; der nicht ausgewählte Canvas-Bereich wird abgedunkelt
 - PDFium-Rendering mit Seitennavigation, Zoom, Textauswahl und Kopieren; `Shift`+Mausrad verschiebt die Seite horizontal bis zu ihren Rändern
 - Die vertikale PDF-Scrollbar bleibt fest rechts sichtbar; der Canvas endet links davon und PDF-Fit berücksichtigt diese nutzbare Breite. Horizontales Panning bleibt mit Shift+Mausrad ohne horizontale Leiste möglich.
 - Einzeilige Werkzeugleiste mit platzsparenden Tabs; bei wenig Platz zeigen Tabs nur den Dateityp

@@ -42,11 +42,13 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private Point _touchPreviewTransformCenter;
     private int? _touchSelectionId;
     private Point _touchSelectionStartPoint;
+    private Point _touchPanLastPoint;
     private int _touchSelectionPageIndex = -1;
     private int _touchSelectionStartIndex = -1;
     private int _touchSelectionEndIndex = -1;
     private bool _isTouchSelecting;
     private bool _isTouchSelectionArmed;
+    private bool _isTouchPanning;
     private bool _hasSelectionHandles;
     private Point _touchSelectionStartHandlePosition;
     private Point _touchSelectionEndHandlePosition;
@@ -183,6 +185,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _touchSelectionId = null;
         _isTouchSelecting = false;
         _isTouchSelectionArmed = false;
+        _isTouchPanning = false;
         _hasSelectionHandles = false;
         _touchZoomScale = 1;
         TouchSelectionOverlay.Children.Clear();
@@ -490,6 +493,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         {
             _touchSelectionId = e.TouchDevice.Id;
             _touchSelectionStartPoint = e.GetTouchPoint(Renderer).Position;
+            _touchPanLastPoint = _touchSelectionStartPoint;
             _isTouchSelecting = false;
             _isTouchSelectionArmed = false;
             if (TryHitSelectionHandle(_touchSelectionStartPoint, out var isStartHandle))
@@ -504,6 +508,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
                 return;
             }
 
+            ClearTouchSelection();
             _touchLongPressTimer.Stop();
             _touchLongPressTimer.Start();
             return;
@@ -513,11 +518,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _touchSelectionId = null;
         _isTouchSelecting = false;
         _isTouchSelectionArmed = false;
-        TouchSelectionOverlay.Children.Clear();
-        _touchSelectionPageIndex = -1;
-        _touchSelectionStartIndex = -1;
-        _touchSelectionEndIndex = -1;
-        _hasSelectionHandles = false;
+        _isTouchPanning = false;
+        ClearTouchSelection();
     }
 
     private void Renderer_PreviewTouchMove(object sender, TouchEventArgs e)
@@ -526,11 +528,22 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             return;
 
         var point = e.GetTouchPoint(Renderer).Position;
+        if (_isTouchPanning)
+        {
+            PanWithTouch(point);
+            e.Handled = true;
+            return;
+        }
+
         if (!_isTouchSelectionArmed)
         {
             e.Handled = true;
             if ((point - _touchSelectionStartPoint).Length >= 8)
+            {
                 _touchLongPressTimer.Stop();
+                _isTouchPanning = true;
+                PanWithTouch(point);
+            }
             return;
         }
 
@@ -563,7 +576,27 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             _touchSelectionId = null;
             _isTouchSelecting = false;
             _isTouchSelectionArmed = false;
+            _isTouchPanning = false;
         }
+    }
+
+    private void Renderer_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_activeTouchIds.Count == 0)
+            ClearTouchSelection();
+    }
+
+    private void PanWithTouch(Point current)
+    {
+        AttachScrollHandlers();
+        if (GetPrimaryScrollViewer() is { } scrollViewer)
+        {
+            var delta = current - _touchPanLastPoint;
+            scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.X);
+            scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Y);
+        }
+
+        _touchPanLastPoint = current;
     }
 
     private void TouchLongPressTimer_Tick(object? sender, EventArgs e)
@@ -590,13 +623,18 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         return true;
     }
 
-    private void BeginTouchTextSelection(Point startPoint)
+    private void ClearTouchSelection()
     {
         TouchSelectionOverlay.Children.Clear();
         _hasSelectionHandles = false;
         _touchSelectionPageIndex = -1;
         _touchSelectionStartIndex = -1;
         _touchSelectionEndIndex = -1;
+    }
+
+    private void BeginTouchTextSelection(Point startPoint)
+    {
+        ClearTouchSelection();
         if (!TryGetPageAt(startPoint, out var pageIndex, out var image, out var imagePoint))
             return;
 

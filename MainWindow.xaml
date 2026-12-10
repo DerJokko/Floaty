@@ -384,13 +384,21 @@
                     Background="Transparent"
                     Visibility="Collapsed"
                     Cursor="Cross"
+                    SizeChanged="CaptureOverlay_SizeChanged"
                     MouseLeftButtonDown="Capture_MouseLeftButtonDown"
                     MouseMove="Capture_MouseMove"
-                    MouseLeftButtonUp="Capture_MouseLeftButtonUp">
+                    MouseLeftButtonUp="Capture_MouseLeftButtonUp"
+                    PreviewTouchDown="Capture_TouchDown"
+                    PreviewTouchMove="Capture_TouchMove"
+                    PreviewTouchUp="Capture_TouchUp">
+                <Path x:Name="CaptureMask"
+                      Fill="#99000000"
+                      IsHitTestVisible="False" />
                 <Rectangle x:Name="CaptureRectangle"
-                           Stroke="#A8B9FF"
+                           Stroke="White"
                            StrokeThickness="1"
-                           Fill="#557C9DFF"
+                           Fill="Transparent"
+                           IsHitTestVisible="False"
                            Visibility="Collapsed" />
             </Canvas>
         </Grid>

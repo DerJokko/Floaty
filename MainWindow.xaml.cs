@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private Point _captureStart;
     private bool _isCapturing;
+    private TouchDevice? _captureTouchDevice;
 
     public MainWindow(AppSettings settings, SettingsService settingsService)
     {
@@ -368,6 +369,7 @@ public partial class MainWindow : Window
             return;
 
         CaptureRectangle.Visibility = Visibility.Collapsed;
+        UpdateCaptureMask();
         CaptureOverlay.Visibility = Visibility.Visible;
         CaptureOverlay.CaptureMouse();
         _isCapturing = true;
@@ -378,12 +380,7 @@ public partial class MainWindow : Window
         if (!_isCapturing)
             return;
 
-        _captureStart = e.GetPosition(CaptureOverlay);
-        Canvas.SetLeft(CaptureRectangle, _captureStart.X);
-        Canvas.SetTop(CaptureRectangle, _captureStart.Y);
-        CaptureRectangle.Width = 0;
-        CaptureRectangle.Height = 0;
-        CaptureRectangle.Visibility = Visibility.Visible;
+        BeginCaptureSelection(e.GetPosition(CaptureOverlay));
         e.Handled = true;
     }
 
@@ -392,11 +389,7 @@ public partial class MainWindow : Window
         if (!_isCapturing || e.LeftButton != MouseButtonState.Pressed)
             return;
 
-        var current = e.GetPosition(CaptureOverlay);
-        Canvas.SetLeft(CaptureRectangle, Math.Min(_captureStart.X, current.X));
-        Canvas.SetTop(CaptureRectangle, Math.Min(_captureStart.Y, current.Y));
-        CaptureRectangle.Width = Math.Abs(current.X - _captureStart.X);
-        CaptureRectangle.Height = Math.Abs(current.Y - _captureStart.Y);
+        UpdateCaptureSelection(e.GetPosition(CaptureOverlay));
     }
 
     private void Capture_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -404,8 +397,101 @@ public partial class MainWindow : Window
         if (!_isCapturing || CaptureRectangle.Visibility != Visibility.Visible)
             return;
 
-        var end = e.GetPosition(CaptureOverlay);
-        var selection = new Rect(_captureStart, end);
+        CompleteCaptureSelection(e.GetPosition(CaptureOverlay));
+        e.Handled = true;
+    }
+
+    private void Capture_TouchDown(object sender, TouchEventArgs e)
+    {
+        if (!_isCapturing || _captureTouchDevice is not null)
+            return;
+
+        _captureTouchDevice = e.TouchDevice;
+        e.TouchDevice.Capture(CaptureOverlay);
+        BeginCaptureSelection(e.GetTouchPoint(CaptureOverlay).Position);
+        e.Handled = true;
+    }
+
+    private void Capture_TouchMove(object sender, TouchEventArgs e)
+    {
+        if (!_isCapturing || _captureTouchDevice != e.TouchDevice)
+            return;
+
+        UpdateCaptureSelection(e.GetTouchPoint(CaptureOverlay).Position);
+        e.Handled = true;
+    }
+
+    private void Capture_TouchUp(object sender, TouchEventArgs e)
+    {
+        if (!_isCapturing || _captureTouchDevice != e.TouchDevice)
+            return;
+
+        UpdateCaptureSelection(e.GetTouchPoint(CaptureOverlay).Position);
+        CompleteCaptureSelection(e.GetTouchPoint(CaptureOverlay).Position);
+        e.Handled = true;
+    }
+
+    private void CaptureOverlay_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateCaptureMask();
+
+    private void BeginCaptureSelection(Point start)
+    {
+        _captureStart = start;
+        Canvas.SetLeft(CaptureRectangle, start.X);
+        Canvas.SetTop(CaptureRectangle, start.Y);
+        CaptureRectangle.Width = 0;
+        CaptureRectangle.Height = 0;
+        CaptureRectangle.Visibility = Visibility.Visible;
+        UpdateCaptureMask();
+    }
+
+    private void UpdateCaptureSelection(Point current)
+    {
+        if (CaptureRectangle.Visibility != Visibility.Visible)
+            BeginCaptureSelection(_captureStart);
+
+        var left = Math.Clamp(Math.Min(_captureStart.X, current.X), 0, CaptureOverlay.ActualWidth);
+        var top = Math.Clamp(Math.Min(_captureStart.Y, current.Y), 0, CaptureOverlay.ActualHeight);
+        var right = Math.Clamp(Math.Max(_captureStart.X, current.X), 0, CaptureOverlay.ActualWidth);
+        var bottom = Math.Clamp(Math.Max(_captureStart.Y, current.Y), 0, CaptureOverlay.ActualHeight);
+        Canvas.SetLeft(CaptureRectangle, left);
+        Canvas.SetTop(CaptureRectangle, top);
+        CaptureRectangle.Width = right - left;
+        CaptureRectangle.Height = bottom - top;
+        UpdateCaptureMask();
+    }
+
+    private void UpdateCaptureMask()
+    {
+        var geometry = new GeometryGroup { FillRule = FillRule.EvenOdd };
+        geometry.Children.Add(new RectangleGeometry(
+            new Rect(0, 0, CaptureOverlay.ActualWidth, CaptureOverlay.ActualHeight)));
+        if (CaptureRectangle.Visibility == Visibility.Visible
+            && CaptureRectangle.Width > 0
+            && CaptureRectangle.Height > 0)
+        {
+            geometry.Children.Add(new RectangleGeometry(new Rect(
+                Canvas.GetLeft(CaptureRectangle),
+                Canvas.GetTop(CaptureRectangle),
+                CaptureRectangle.Width,
+                CaptureRectangle.Height)));
+        }
+
+        CaptureMask.Width = CaptureOverlay.ActualWidth;
+        CaptureMask.Height = CaptureOverlay.ActualHeight;
+        CaptureMask.Data = geometry;
+    }
+
+    private void CompleteCaptureSelection(Point end)
+    {
+        if (!_isCapturing || CaptureRectangle.Visibility != Visibility.Visible)
+            return;
+
+        UpdateCaptureSelection(end);
+        var selection = new Rect(
+            Canvas.GetLeft(CaptureRectangle),
+            Canvas.GetTop(CaptureRectangle),
+            CaptureRectangle.Width,
+            CaptureRectangle.Height);
         FinishCapture();
         if (selection.Width < 2 || selection.Height < 2)
             return;
@@ -428,6 +514,11 @@ public partial class MainWindow : Window
     private void FinishCapture()
     {
         _isCapturing = false;
+        if (_captureTouchDevice is not null)
+        {
+            CaptureOverlay.ReleaseTouchCapture(_captureTouchDevice);
+            _captureTouchDevice = null;
+        }
         CaptureOverlay.ReleaseMouseCapture();
         CaptureOverlay.Visibility = Visibility.Collapsed;
         CaptureRectangle.Visibility = Visibility.Collapsed;

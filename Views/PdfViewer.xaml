@@ -129,6 +129,7 @@
                        ManipulationStarting="Renderer_ManipulationStarting"
                        ManipulationDelta="Renderer_ManipulationDelta"
                        ManipulationCompleted="Renderer_ManipulationCompleted"
+                       PreviewMouseDown="Renderer_PreviewMouseDown"
                        PreviewTouchDown="Renderer_PreviewTouchDown"
                        PreviewTouchMove="Renderer_PreviewTouchMove"
                        PreviewTouchUp="Renderer_PreviewTouchUp" />
