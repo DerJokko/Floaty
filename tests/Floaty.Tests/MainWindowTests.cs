@@ -95,9 +95,12 @@ public sealed class MainWindowTests
                     {
                         throw new InvalidOperationException("Dark mode did not update the native menu popup surface.");
                     }
+
+                    PdfiumTests.VerifyPdfViewerRendersVisiblePageOf250PageDocument();
                 }
                 finally
                 {
+                    window?.Close();
                     Directory.Delete(settingsDirectory, recursive: true);
                 }
             }

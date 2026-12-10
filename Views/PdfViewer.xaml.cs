@@ -31,6 +31,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private readonly DispatcherTimer _touchLongPressTimer;
     private readonly DispatcherTimer _touchInertiaTimer;
     private bool _fitToWidth;
+    private int _currentPageIndex;
     private double? _pendingWheelZoom;
     private ScrollViewer? _pendingWheelZoomScrollViewer;
     private Point _pendingWheelZoomAnchor;
@@ -104,7 +105,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (Renderer.Document is null || Renderer.PageCount == 0)
             return null;
 
-        var pageIndex = Math.Clamp(Renderer.Page, 0, Renderer.PageCount - 1);
+        var pageIndex = Math.Clamp(_currentPageIndex, 0, Renderer.PageCount - 1);
         var container = Renderer.ItemContainerGenerator.ContainerFromIndex(pageIndex) as DependencyObject;
         var pageImage = container is null ? null : FindPageImage(container);
         if (pageImage is null || pageImage.ActualWidth <= 0 || pageImage.ActualHeight <= 0)
@@ -196,6 +197,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             Renderer.Document = document;
             _loadedDocument = document;
             _loadedPath = tab.Path;
+            _currentPageIndex = 0;
+            _fitToWidth = true;
             AttachScrollHandlers();
             FitToAvailableWidth();
             UpdatePageLabel();
@@ -260,15 +263,35 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (Renderer.PageCount == 0)
             return;
 
-        PageNumber.Text = (Renderer.Page + 1).ToString();
+        _currentPageIndex = Math.Clamp(_currentPageIndex, 0, Renderer.PageCount - 1);
+        PageNumber.Text = (_currentPageIndex + 1).ToString();
         PageCountLabel.Text = $"/ {Renderer.PageCount}";
     }
 
+    private void NavigateToPage(int page)
+    {
+        if (Renderer.PageCount == 0)
+            return;
+
+        AttachScrollHandlers();
+        if (GetPrimaryScrollViewer() is not { } scrollViewer)
+            return;
+
+        var pageHeight = scrollViewer.ExtentHeight / Renderer.PageCount;
+        if (pageHeight <= 0)
+            return;
+
+        _currentPageIndex = page;
+        UpdatePageLabel();
+        scrollViewer.ScrollToVerticalOffset(
+            Math.Min(page * pageHeight, scrollViewer.ScrollableHeight));
+    }
+
     private void PreviousPage_Click(object sender, RoutedEventArgs e) =>
-        Renderer.Page = Math.Max(0, Renderer.Page - 1);
+        NavigateToPage(Math.Max(0, _currentPageIndex - 1));
 
     private void NextPage_Click(object sender, RoutedEventArgs e) =>
-        Renderer.Page = Math.Min(Renderer.PageCount - 1, Renderer.Page + 1);
+        NavigateToPage(Math.Min(Renderer.PageCount - 1, _currentPageIndex + 1));
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e)
     {
@@ -970,6 +993,18 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
+        if (sender is ScrollViewer scrollViewer && Renderer.PageCount > 0)
+        {
+            var pageHeight = e.ExtentHeight / Renderer.PageCount;
+            if (pageHeight > 0 && double.IsFinite(pageHeight))
+            {
+                var visiblePage = (int)Math.Floor(
+                    (scrollViewer.VerticalOffset + scrollViewer.ViewportHeight / 2) / pageHeight);
+                _currentPageIndex = Math.Clamp(visiblePage, 0, Renderer.PageCount - 1);
+                UpdatePageLabel();
+            }
+        }
+
         if (ReferenceEquals(sender, _pendingZoomScrollViewer)
             && (Math.Abs(e.ExtentWidthChange) > 0.01 || Math.Abs(e.ExtentHeightChange) > 0.01))
         {
@@ -1014,7 +1049,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (e.Key != System.Windows.Input.Key.Enter || !int.TryParse(PageNumber.Text, out var page))
             return;
 
-        Renderer.Page = Math.Clamp(page - 1, 0, Math.Max(0, Renderer.PageCount - 1));
+        NavigateToPage(Math.Clamp(page - 1, 0, Math.Max(0, Renderer.PageCount - 1)));
         e.Handled = true;
     }
 

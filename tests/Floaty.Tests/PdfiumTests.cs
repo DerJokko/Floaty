@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Floaty.Views;
 using PdfiumViewer;
 using PdfiumViewer.Core;
@@ -186,6 +187,92 @@ public sealed class PdfiumTests
         Assert.True(document.Pages[249].Size.Width > 0);
     }
 
+    internal static void VerifyPdfViewerRendersVisiblePageOf250PageDocument()
+    {
+        Exception? renderError = null;
+        Window? window = null;
+        try
+        {
+            var viewer = new PdfViewer();
+            window = new Window { Width = 360, Height = 260, Content = viewer };
+            window.Show();
+            window.UpdateLayout();
+
+            var renderer = viewer.FindName("Renderer") as PDFViewer
+                ?? throw new InvalidOperationException("The PDF renderer was not found.");
+            using var stream = new MemoryStream(CreateMultipagePdf(250));
+            using var document = PdfDocument.Load(stream);
+            renderer.Document = document;
+            window.UpdateLayout();
+
+            if (!PumpDispatcherUntil(
+                    () => FindVisualChildren<Image>(renderer).Any(image => image.Source is not null),
+                    TimeSpan.FromSeconds(5)))
+            {
+                var scrollViewer = FindVisualChildren<ScrollViewer>(renderer).FirstOrDefault();
+                throw new TimeoutException(
+                    $"No visible page rendered: pages={renderer.PageCount}, items={renderer.Items.Count}, "
+                    + $"range={renderer.RenderRange.RenderStartIndex}-{renderer.RenderRange.RenderEndIndex}, "
+                    + $"images={FindVisualChildren<Image>(renderer).Count()}, "
+                    + $"extent={scrollViewer?.ExtentHeight}, viewport={scrollViewer?.ViewportHeight}.");
+            }
+
+            var primaryScrollViewer = FindVisualChildren<ScrollViewer>(renderer)
+                .OrderByDescending(candidate => candidate.ActualWidth)
+                .First();
+            var pageNumber = viewer.FindName("PageNumber") as TextBox
+                ?? throw new InvalidOperationException("The PDF page number field was not found.");
+            var pageHeight = primaryScrollViewer.ExtentHeight / renderer.PageCount;
+            bool IsPageRendered(int index) =>
+                renderer.ItemContainerGenerator.ContainerFromIndex(index) is DependencyObject container
+                && FindVisualChildren<Image>(container).Any(image => image.Source is not null);
+
+            primaryScrollViewer.ScrollToVerticalOffset(pageHeight * 124);
+            window.UpdateLayout();
+            if (!PumpDispatcherUntil(
+                    () => pageNumber.Text == "125" && IsPageRendered(124),
+                    TimeSpan.FromSeconds(5)))
+            {
+                throw new TimeoutException(
+                    $"A middle PDF page did not render: current page={pageNumber.Text}, "
+                    + $"range={renderer.RenderRange.RenderStartIndex}-{renderer.RenderRange.RenderEndIndex}.");
+            }
+
+            primaryScrollViewer.ScrollToVerticalOffset(primaryScrollViewer.ScrollableHeight);
+            window.UpdateLayout();
+            if (!PumpDispatcherUntil(
+                    () => pageNumber.Text == renderer.PageCount.ToString()
+                        && IsPageRendered(renderer.PageCount - 1),
+                    TimeSpan.FromSeconds(5)))
+            {
+                var realizedPages = FindVisualChildren<PDFViewerItemContainer>(renderer)
+                    .Select(container => renderer.ItemContainerGenerator.IndexFromContainer(container))
+                    .OrderBy(index => index);
+                throw new TimeoutException(
+                    $"The last PDF page did not render: current page={pageNumber.Text}, "
+                    + $"offset={primaryScrollViewer.VerticalOffset}, "
+                    + $"extent={primaryScrollViewer.ExtentHeight}, "
+                    + $"viewport={primaryScrollViewer.ViewportHeight}, "
+                    + $"range={renderer.RenderRange.RenderStartIndex}-{renderer.RenderRange.RenderEndIndex}, "
+                    + $"realized={string.Join(",", realizedPages)}.");
+            }
+
+            var realizedContainers = FindVisualChildren<PDFViewerItemContainer>(renderer).Count();
+            if (realizedContainers >= renderer.PageCount)
+                throw new InvalidOperationException("The viewer realized every page container.");
+        }
+        catch (Exception exception)
+        {
+            renderError = exception;
+        }
+        finally
+        {
+            window?.Close();
+        }
+
+        Assert.Null(renderError);
+    }
+
     private static byte[] CreatePdf(string text)
     {
         var contentStream = $"BT /F1 18 Tf 72 720 Td ({text}) Tj ET\n";
@@ -240,6 +327,30 @@ public sealed class PdfiumTests
             pdf.Append($"{offset:D10} 00000 n \n");
         pdf.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+
+    private static bool PumpDispatcherUntil(Func<bool> condition, TimeSpan timeout)
+    {
+        if (condition())
+            return true;
+
+        var frame = new DispatcherFrame();
+        var started = DateTime.UtcNow;
+        var timer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(10)
+        };
+        timer.Tick += (_, _) =>
+        {
+            if (!condition() && DateTime.UtcNow - started < timeout)
+                return;
+
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+        return condition();
     }
 
     private static IEnumerable<T> FindVisualChildren<T>(DependencyObject root)

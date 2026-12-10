@@ -69,7 +69,7 @@ public partial class App : Application
             _ = _singleInstanceService.ListenAsync(
                 paths => Dispatcher.BeginInvoke(() => window.OpenFiles(paths)));
 
-            if (e.Args.Length > 0)
+            if (e.Args.Length > 0 && !e.Args.Any(argument => argument.StartsWith("--", StringComparison.Ordinal)))
                 window.OpenFiles(e.Args);
         }
         catch (Exception exception)
