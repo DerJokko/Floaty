@@ -135,7 +135,10 @@
                 BorderBrush="{DynamicResource SurfaceBorderBrush}"
                 BorderThickness="0,0,0,1"
                 shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                PreviewMouseLeftButtonDown="Toolbar_PreviewMouseLeftButtonDown">
+                PreviewMouseLeftButtonDown="Toolbar_PreviewMouseLeftButtonDown"
+                PreviewTouchDown="Toolbar_PreviewTouchDown"
+                PreviewTouchMove="Toolbar_PreviewTouchMove"
+                PreviewTouchUp="Toolbar_PreviewTouchUp">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                     <ToggleButton x:Name="FloatingToolbarsToggle"

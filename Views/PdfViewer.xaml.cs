@@ -21,11 +21,15 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 {
     private const double ZoomStep = 1.1;
     private CancellationTokenSource? _loadCancellation;
+    private PdfDocument? _loadedDocument;
+    private string? _loadingPath;
+    private string? _loadedPath;
     private readonly HashSet<ScrollViewer> _scrollViewers = [];
     private readonly HashSet<int> _activeTouchIds = [];
     private readonly DispatcherTimer _wheelZoomTimer;
     private readonly DispatcherTimer _zoomOffsetTimer;
     private readonly DispatcherTimer _touchLongPressTimer;
+    private readonly DispatcherTimer _touchInertiaTimer;
     private bool _fitToWidth;
     private double? _pendingWheelZoom;
     private ScrollViewer? _pendingWheelZoomScrollViewer;
@@ -43,6 +47,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private int? _touchSelectionId;
     private Point _touchSelectionStartPoint;
     private Point _touchPanLastPoint;
+    private int _touchPanLastTimestamp;
+    private Vector _touchPanVelocity;
+    private DateTime _touchInertiaLastTick;
     private int _touchSelectionPageIndex = -1;
     private int _touchSelectionStartIndex = -1;
     private int _touchSelectionEndIndex = -1;
@@ -56,6 +63,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     public PdfViewer()
     {
         InitializeComponent();
+        DataContextChanged += Viewer_DataContextChanged;
         _wheelZoomTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(220)
@@ -71,6 +79,11 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             Interval = TimeSpan.FromMilliseconds(450)
         };
         _touchLongPressTimer.Tick += TouchLongPressTimer_Tick;
+        _touchInertiaTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(16)
+        };
+        _touchInertiaTimer.Tick += TouchInertiaTimer_Tick;
         DependencyPropertyDescriptor
             .FromProperty(PDFViewer.PageProperty, typeof(PDFViewer))
             ?.AddValueChanged(Renderer, (_, _) => UpdatePageLabel());
@@ -81,10 +94,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (Renderer.Document is null)
             return;
 
-        var text = Renderer.Document.GetSelectionText();
-        if (string.IsNullOrWhiteSpace(text) && Renderer.PageCount > 0)
-            text = Renderer.Document.Pages[Math.Clamp(Renderer.Page, 0, Renderer.PageCount - 1)].GetText();
-        ClipboardService.CopyText(text);
+        var text = GetTouchSelectionText() ?? Renderer.Document.GetSelectionText();
+        if (!string.IsNullOrEmpty(text))
+            ClipboardService.CopyText(text);
     }
 
     public BitmapSource? CreateCrop(Rect selection, FrameworkElement coordinateRoot)
@@ -141,13 +153,37 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private async void Viewer_Loaded(object sender, RoutedEventArgs e)
     {
         AttachScrollHandlers();
-        if (DataContext is not ViewerTabViewModel { IsPdf: true } tab || Renderer.Document is not null)
-            return;
+        await LoadDocumentAsync();
+    }
 
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
+    private async void Viewer_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (IsLoaded)
+            await LoadDocumentAsync();
+    }
+
+    private async Task LoadDocumentAsync()
+    {
+        if (DataContext is not ViewerTabViewModel { IsPdf: true } tab)
+        {
+            CancelDocumentLoad();
+            ClearLoadedDocument();
+            ErrorLabel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        if ((_loadedPath == tab.Path && Renderer.Document is not null)
+            || (_loadingPath == tab.Path && _loadCancellation is not null))
+        {
+            return;
+        }
+
+        CancelDocumentLoad();
+        ClearLoadedDocument();
+        ErrorLabel.Visibility = Visibility.Collapsed;
         _loadCancellation = new CancellationTokenSource();
         var cancellation = _loadCancellation;
+        _loadingPath = tab.Path;
         try
         {
             var document = await Task.Run(() => PdfDocument.Load(tab.Path), cancellation.Token);
@@ -158,6 +194,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             }
 
             Renderer.Document = document;
+            _loadedDocument = document;
+            _loadedPath = tab.Path;
             AttachScrollHandlers();
             FitToAvailableWidth();
             UpdatePageLabel();
@@ -170,6 +208,27 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             ErrorLabel.Text = $"PDF konnte nicht geöffnet werden:\n{exception.Message}";
             ErrorLabel.Visibility = Visibility.Visible;
         }
+        finally
+        {
+            if (ReferenceEquals(_loadCancellation, cancellation))
+                _loadingPath = null;
+        }
+    }
+
+    private void CancelDocumentLoad()
+    {
+        _loadCancellation?.Cancel();
+        _loadCancellation?.Dispose();
+        _loadCancellation = null;
+        _loadingPath = null;
+    }
+
+    private void ClearLoadedDocument()
+    {
+        Renderer.Document = null;
+        _loadedPath = null;
+        _loadedDocument?.Dispose();
+        _loadedDocument = null;
     }
 
     private void Viewer_Unloaded(object sender, RoutedEventArgs e)
@@ -177,6 +236,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _wheelZoomTimer.Stop();
         _zoomOffsetTimer.Stop();
         _touchLongPressTimer.Stop();
+        _touchInertiaTimer.Stop();
         _pendingWheelZoom = null;
         _pendingWheelZoomScrollViewer = null;
         _pendingZoomScrollViewer = null;
@@ -186,13 +246,12 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _isTouchSelecting = false;
         _isTouchSelectionArmed = false;
         _isTouchPanning = false;
+        _touchPanVelocity = default;
         _hasSelectionHandles = false;
         _touchZoomScale = 1;
         TouchSelectionOverlay.Children.Clear();
-        _loadCancellation?.Cancel();
-        _loadCancellation?.Dispose();
-        _loadCancellation = null;
-        Renderer.Document = null;
+        CancelDocumentLoad();
+        ClearLoadedDocument();
         ErrorLabel.Visibility = Visibility.Collapsed;
     }
 
@@ -488,12 +547,15 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Renderer_PreviewTouchDown(object sender, TouchEventArgs e)
     {
+        _touchInertiaTimer.Stop();
+        _touchPanVelocity = default;
         _activeTouchIds.Add(e.TouchDevice.Id);
         if (_activeTouchIds.Count == 1)
         {
             _touchSelectionId = e.TouchDevice.Id;
             _touchSelectionStartPoint = e.GetTouchPoint(Renderer).Position;
             _touchPanLastPoint = _touchSelectionStartPoint;
+            _touchPanLastTimestamp = e.Timestamp;
             _isTouchSelecting = false;
             _isTouchSelectionArmed = false;
             if (TryHitSelectionHandle(_touchSelectionStartPoint, out var isStartHandle))
@@ -530,7 +592,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         var point = e.GetTouchPoint(Renderer).Position;
         if (_isTouchPanning)
         {
-            PanWithTouch(point);
+            PanWithTouch(point, e.Timestamp);
             e.Handled = true;
             return;
         }
@@ -542,7 +604,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             {
                 _touchLongPressTimer.Stop();
                 _isTouchPanning = true;
-                PanWithTouch(point);
+                PanWithTouch(point, e.Timestamp);
             }
             return;
         }
@@ -563,6 +625,12 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private void Renderer_PreviewTouchUp(object sender, TouchEventArgs e)
     {
         _touchLongPressTimer.Stop();
+        if (_touchSelectionId == e.TouchDevice.Id && _isTouchPanning)
+        {
+            PanWithTouch(e.GetTouchPoint(Renderer).Position, e.Timestamp);
+            StartTouchInertia();
+        }
+
         if (_touchSelectionId == e.TouchDevice.Id && _isTouchSelecting)
         {
             UpdateTouchTextSelection(e.GetTouchPoint(Renderer).Position);
@@ -586,7 +654,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             ClearTouchSelection();
     }
 
-    private void PanWithTouch(Point current)
+    private void PanWithTouch(Point current, int timestamp)
     {
         AttachScrollHandlers();
         if (GetPrimaryScrollViewer() is { } scrollViewer)
@@ -594,9 +662,53 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             var delta = current - _touchPanLastPoint;
             scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.X);
             scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Y);
+
+            var elapsedMilliseconds = Math.Max(1, timestamp - _touchPanLastTimestamp);
+            var sampleVelocity = new Vector(
+                -delta.X / elapsedMilliseconds,
+                -delta.Y / elapsedMilliseconds);
+            _touchPanVelocity = _touchPanVelocity * 0.65 + sampleVelocity * 0.35;
         }
 
         _touchPanLastPoint = current;
+        _touchPanLastTimestamp = timestamp;
+    }
+
+    private void StartTouchInertia()
+    {
+        if (_touchPanVelocity.Length < 0.035)
+        {
+            _touchPanVelocity = default;
+            return;
+        }
+
+        _touchInertiaLastTick = DateTime.UtcNow;
+        _touchInertiaTimer.Start();
+    }
+
+    private void TouchInertiaTimer_Tick(object? sender, EventArgs e)
+    {
+        var now = DateTime.UtcNow;
+        var elapsedSeconds = Math.Clamp((now - _touchInertiaLastTick).TotalSeconds, 0.001, 0.05);
+        _touchInertiaLastTick = now;
+        if (GetPrimaryScrollViewer() is not { } scrollViewer)
+        {
+            _touchInertiaTimer.Stop();
+            _touchPanVelocity = default;
+            return;
+        }
+
+        scrollViewer.ScrollToHorizontalOffset(
+            scrollViewer.HorizontalOffset + _touchPanVelocity.X * elapsedSeconds * 1000);
+        scrollViewer.ScrollToVerticalOffset(
+            scrollViewer.VerticalOffset + _touchPanVelocity.Y * elapsedSeconds * 1000);
+
+        _touchPanVelocity *= Math.Exp(-elapsedSeconds / 0.28);
+        if (_touchPanVelocity.Length < 0.035)
+        {
+            _touchInertiaTimer.Stop();
+            _touchPanVelocity = default;
+        }
     }
 
     private void TouchLongPressTimer_Tick(object? sender, EventArgs e)
@@ -780,7 +892,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private Point AddTouchSelectionHandle(Point textAnchor)
     {
-        var center = new Point(textAnchor.X, textAnchor.Y + 9);
+        var center = new Point(textAnchor.X, textAnchor.Y + 28);
         var stem = new Line
         {
             X1 = textAnchor.X,
@@ -792,7 +904,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         };
         TouchSelectionOverlay.Children.Add(stem);
 
-        const double diameter = 12;
+        const double diameter = 14;
         var handle = new Ellipse
         {
             Width = diameter,
@@ -809,24 +921,34 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void CopyTouchSelection()
     {
-        if (Renderer.Document is not { } document
-            || _touchSelectionPageIndex < 0
-            || _touchSelectionStartIndex < 0
-            || _touchSelectionEndIndex < 0)
-        {
+        var text = GetTouchSelectionText();
+        if (text is null)
             return;
-        }
 
-        var startIndex = Math.Min(_touchSelectionStartIndex, _touchSelectionEndIndex);
-        var characterCount = Math.Abs(_touchSelectionEndIndex - _touchSelectionStartIndex) + 1;
         try
         {
-            ClipboardService.CopyText(document.Pages[_touchSelectionPageIndex].GetText(startIndex, characterCount));
+            ClipboardService.CopyText(text);
         }
         catch (Exception exception)
         {
             ShowClipboardError(exception);
         }
+    }
+
+    private string? GetTouchSelectionText()
+    {
+        if (Renderer.Document is not { } document
+            || _touchSelectionPageIndex < 0
+            || _touchSelectionPageIndex >= document.PageCount
+            || _touchSelectionStartIndex < 0
+            || _touchSelectionEndIndex < 0)
+        {
+            return null;
+        }
+
+        var startIndex = Math.Min(_touchSelectionStartIndex, _touchSelectionEndIndex);
+        var characterCount = Math.Abs(_touchSelectionEndIndex - _touchSelectionStartIndex) + 1;
+        return document.Pages[_touchSelectionPageIndex].GetText(startIndex, characterCount);
     }
 
     private void AttachScrollHandlers()

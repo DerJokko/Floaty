@@ -14,7 +14,8 @@
               PreviewMouseLeftButtonUp="PanHost_PreviewMouseLeftButtonUp"
               PreviewMouseMove="PanHost_PreviewMouseMove"
               ManipulationStarting="PanHost_ManipulationStarting"
-              ManipulationDelta="PanHost_ManipulationDelta">
+              ManipulationDelta="PanHost_ManipulationDelta"
+              ManipulationInertiaStarting="PanHost_ManipulationInertiaStarting">
             <Image x:Name="SourceImage"
                    Source="{Binding Image}"
                    Width="{Binding Image.PixelWidth}"

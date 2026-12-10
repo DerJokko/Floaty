@@ -176,6 +176,16 @@ public sealed class PdfiumTests
         Assert.True(imageStream.Length > 0);
     }
 
+    [Fact]
+    public void PdfiumLoadsDocumentsWith250Pages()
+    {
+        using var stream = new MemoryStream(CreateMultipagePdf(250));
+        using var document = PdfDocument.Load(stream);
+
+        Assert.Equal(250, document.PageCount);
+        Assert.True(document.Pages[249].Size.Width > 0);
+    }
+
     private static byte[] CreatePdf(string text)
     {
         var contentStream = $"BT /F1 18 Tf 72 720 Td ({text}) Tj ET\n";
@@ -201,6 +211,34 @@ public sealed class PdfiumTests
         foreach (var offset in offsets.Skip(1))
             pdf.Append($"{offset:D10} 00000 n \n");
         pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset}\n%%EOF\n");
+        return Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+
+    private static byte[] CreateMultipagePdf(int pageCount)
+    {
+        var pageReferences = string.Join(" ", Enumerable.Range(3, pageCount).Select(id => $"{id} 0 R"));
+        var objects = new List<string>
+        {
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            $"<< /Type /Pages /Kids [{pageReferences}] /Count {pageCount} >>"
+        };
+        objects.AddRange(Enumerable.Repeat(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>",
+            pageCount));
+
+        var pdf = new StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int> { 0 };
+        foreach (var (body, index) in objects.Select((body, index) => (body, index)))
+        {
+            offsets.Add(Encoding.ASCII.GetByteCount(pdf.ToString()));
+            pdf.Append($"{index + 1} 0 obj\n{body}\nendobj\n");
+        }
+
+        var xrefOffset = Encoding.ASCII.GetByteCount(pdf.ToString());
+        pdf.Append($"xref\n0 {objects.Count + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets.Skip(1))
+            pdf.Append($"{offset:D10} 00000 n \n");
+        pdf.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefOffset}\n%%EOF\n");
         return Encoding.ASCII.GetBytes(pdf.ToString());
     }
 

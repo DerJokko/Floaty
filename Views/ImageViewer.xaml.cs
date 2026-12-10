@@ -139,6 +139,16 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
         e.Handled = true;
     }
 
+    private void PanHost_ManipulationInertiaStarting(object sender, ManipulationInertiaStartingEventArgs e)
+    {
+        e.TranslationBehavior = new InertiaTranslationBehavior
+        {
+            InitialVelocity = e.InitialVelocities.LinearVelocity,
+            DesiredDeceleration = 0.001
+        };
+        e.Handled = true;
+    }
+
     private void PanHost_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_isFit)

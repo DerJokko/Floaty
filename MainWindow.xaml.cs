@@ -25,6 +25,8 @@ public partial class MainWindow : Window
     private Point _captureStart;
     private bool _isCapturing;
     private TouchDevice? _captureTouchDevice;
+    private TouchDevice? _toolbarTouchDevice;
+    private Point _toolbarTouchLastPoint;
 
     public MainWindow(AppSettings settings, SettingsService settingsService)
     {
@@ -126,11 +128,52 @@ public partial class MainWindow : Window
     private void Toolbar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed
+            || IsPointWithinElement(TabsHost, e.GetPosition(this))
             || IsInteractiveToolbarElement(e.OriginalSource as DependencyObject, sender as DependencyObject))
             return;
 
         e.Handled = true;
         DragMove();
+    }
+
+    private void Toolbar_PreviewTouchDown(object sender, TouchEventArgs e)
+    {
+        var position = e.GetTouchPoint(this).Position;
+        if (sender is not Border toolbar
+            || _toolbarTouchDevice is not null
+            || IsPointWithinElement(TabsHost, position)
+            || IsInteractiveToolbarElement(e.OriginalSource as DependencyObject, toolbar)
+            || !e.TouchDevice.Capture(toolbar))
+        {
+            return;
+        }
+
+        _toolbarTouchDevice = e.TouchDevice;
+        _toolbarTouchLastPoint = position;
+        e.Handled = true;
+    }
+
+    private void Toolbar_PreviewTouchMove(object sender, TouchEventArgs e)
+    {
+        if (_toolbarTouchDevice != e.TouchDevice)
+            return;
+
+        var current = e.GetTouchPoint(this).Position;
+        var delta = current - _toolbarTouchLastPoint;
+        Left += delta.X;
+        Top += delta.Y;
+        _toolbarTouchLastPoint = current;
+        e.Handled = true;
+    }
+
+    private void Toolbar_PreviewTouchUp(object sender, TouchEventArgs e)
+    {
+        if (_toolbarTouchDevice != e.TouchDevice)
+            return;
+
+        e.TouchDevice.Capture(null);
+        _toolbarTouchDevice = null;
+        e.Handled = true;
     }
 
     private static bool IsInteractiveToolbarElement(DependencyObject? source, DependencyObject? toolbar)
@@ -149,6 +192,12 @@ public partial class MainWindow : Window
         }
 
         return false;
+    }
+
+    private bool IsPointWithinElement(FrameworkElement element, Point pointInWindow)
+    {
+        var point = TranslatePoint(pointInWindow, element);
+        return new Rect(0, 0, element.ActualWidth, element.ActualHeight).Contains(point);
     }
 
     private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>

@@ -176,7 +176,7 @@
                 <Button Content="−" Click="ZoomOut_Click" ToolTip="Verkleinern" Padding="7,3" />
                 <Button Content="+" Click="ZoomIn_Click" ToolTip="Vergrößern" Padding="7,3" />
                 <Button Content="Fit" Click="Fit_Click" ToolTip="PDF-Seite an die Fensterbreite anpassen" Padding="7,3" />
-                <Button Content="Kopieren" Click="CopyText_Click" ToolTip="Auswahl oder aktuelle Seite kopieren" Padding="7,3" />
+                <Button Content="Kopieren" Click="CopyText_Click" ToolTip="Ausgewählten PDF-Text kopieren" Padding="7,3" />
                 <Button Click="Capture_Click" ToolTip="Bereich aufnehmen" Padding="7,3">
                     <Viewbox Width="16" Height="16">
                         <Grid Width="16" Height="16">
