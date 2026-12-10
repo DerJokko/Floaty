@@ -434,7 +434,37 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
         _fitToWidth = false;
         Renderer.FitWidth = false;
+        PreparePageFramesForZoom(targetZoom);
         Renderer.Zoom = targetZoom;
+    }
+
+    private void PreparePageFramesForZoom(double zoom)
+    {
+        if (Renderer.Document is not { PageCount: > 0 } document
+            || Renderer.Items.Count == 0)
+        {
+            return;
+        }
+
+        var pageSize = document.Pages[0].Size;
+        var width = pageSize.Width * zoom;
+        var height = pageSize.Height * zoom;
+        foreach (var item in Renderer.Items)
+        {
+            if (item is not WpfImage image)
+                continue;
+
+            if (image.LayoutTransform is ScaleTransform transform)
+            {
+                transform.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+                transform.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+                transform.ScaleX = 1;
+                transform.ScaleY = 1;
+            }
+
+            image.Width = width;
+            image.Height = height;
+        }
     }
 
     private void ZoomOffsetTimer_Tick(object? sender, EventArgs e) => ApplyPendingZoomOffsets();

@@ -217,6 +217,26 @@ public sealed class PdfiumTests
                     + $"extent={scrollViewer?.ExtentHeight}, viewport={scrollViewer?.ViewportHeight}.");
             }
 
+            var firstPageContainer = renderer.ItemContainerGenerator.ContainerFromIndex(0) as DependencyObject
+                ?? throw new InvalidOperationException("The first PDF page container was not realized.");
+            var firstPageImage = FindVisualChildren<Image>(firstPageContainer)
+                .First(image => image.Source is not null);
+            var oldPageSource = firstPageImage.Source;
+            var zoomInButton = FindVisualChildren<Button>(viewer)
+                .First(button => Equals(button.Content, "+"));
+            zoomInButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, zoomInButton));
+            var expectedZoom = renderer.Zoom;
+            var expectedPageWidth = document.Pages[0].Size.Width * expectedZoom;
+            if (Math.Abs(firstPageImage.Width - expectedPageWidth) > 0.1)
+                throw new InvalidOperationException("The visible PDF page retained its pre-zoom width.");
+
+            if (!PumpDispatcherUntil(
+                    () => !ReferenceEquals(firstPageImage.Source, oldPageSource),
+                    TimeSpan.FromSeconds(5)))
+            {
+                throw new TimeoutException("The zoomed PDF page did not finish rendering.");
+            }
+
             var primaryScrollViewer = FindVisualChildren<ScrollViewer>(renderer)
                 .OrderByDescending(candidate => candidate.ActualWidth)
                 .First();
