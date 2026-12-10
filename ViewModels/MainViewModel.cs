@@ -10,6 +10,7 @@ public sealed class MainViewModel : ViewModelBase
     private ViewerTabViewModel? _selectedTab;
     private bool _alwaysOnTop;
     private bool _darkMode;
+    private bool _showFloatingToolbars = true;
 
     public MainViewModel(AppSettings settings)
     {
@@ -46,6 +47,12 @@ public sealed class MainViewModel : ViewModelBase
             if (SetProperty(ref _darkMode, value))
                 Settings.DarkMode = value;
         }
+    }
+
+    public bool ShowFloatingToolbars
+    {
+        get => _showFloatingToolbars;
+        set => SetProperty(ref _showFloatingToolbars, value);
     }
 
     public async Task OpenFilesAsync(IEnumerable<string> paths)

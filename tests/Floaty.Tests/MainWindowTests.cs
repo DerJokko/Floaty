@@ -49,11 +49,24 @@ public sealed class MainWindowTests
                         throw new InvalidOperationException("The touch resize frame changed its size or hit area.");
                     }
 
+                    var floatingToolbarsToggle = window.FindName("FloatingToolbarsToggle") as System.Windows.Controls.Primitives.ToggleButton;
                     binding.UpdateTarget();
                     if (window.Topmost)
                         throw new InvalidOperationException("Topmost should follow its initial false setting.");
 
                     window.Show();
+                    window.UpdateLayout();
+                    if (floatingToolbarsToggle?.IsChecked != true)
+                        throw new InvalidOperationException("Floating toolbars should be visible by default.");
+
+                    floatingToolbarsToggle.IsChecked = false;
+                    if (viewModel.ShowFloatingToolbars)
+                        throw new InvalidOperationException("The toolbar toggle did not hide the floating toolbars.");
+
+                    viewModel.ShowFloatingToolbars = true;
+                    if (floatingToolbarsToggle.IsChecked != true)
+                        throw new InvalidOperationException("The toolbar toggle did not reflect the visible state.");
+
                     viewModel.AlwaysOnTop = true;
                     binding.UpdateTarget();
                     if (!window.Topmost)
