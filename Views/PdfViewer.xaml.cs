@@ -3,6 +3,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Floaty.Services;
@@ -228,6 +229,42 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             .MaxBy(viewer => viewer.ScrollableWidth);
         if (scrollViewer is not null)
             scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - e.Delta);
+
+        e.Handled = true;
+    }
+
+    private void Renderer_ManipulationStarting(object sender, ManipulationStartingEventArgs e)
+    {
+        e.ManipulationContainer = Renderer;
+        e.Mode = ManipulationModes.Scale | ManipulationModes.Translate;
+        e.Handled = true;
+    }
+
+    private void Renderer_ManipulationDelta(object sender, ManipulationDeltaEventArgs e)
+    {
+        if (Renderer.Document is null)
+            return;
+
+        AttachScrollHandlers();
+        var scrollViewer = _scrollViewers
+            .OrderByDescending(viewer => viewer.ScrollableWidth + viewer.ScrollableHeight)
+            .FirstOrDefault();
+        if (scrollViewer is null)
+            return;
+
+        var delta = e.DeltaManipulation;
+        var scale = (delta.Scale.X + delta.Scale.Y) / 2;
+        if (Math.Abs(scale - 1) > 0.001)
+        {
+            _fitToWidth = false;
+            Renderer.FitWidth = false;
+            Renderer.Zoom = Math.Clamp(Renderer.Zoom * scale, Renderer.ZoomMin, Renderer.ZoomMax);
+        }
+
+        if (Math.Abs(delta.Translation.X) > 0.01)
+            scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.Translation.X);
+        if (Math.Abs(delta.Translation.Y) > 0.01)
+            scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Translation.Y);
 
         e.Handled = true;
     }

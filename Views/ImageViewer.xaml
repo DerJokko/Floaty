@@ -7,11 +7,14 @@
         <Canvas x:Name="PanHost"
               Background="{DynamicResource ContentBackground}"
               ClipToBounds="True"
+              IsManipulationEnabled="True"
               SizeChanged="PanHost_SizeChanged"
               PreviewMouseWheel="PanHost_PreviewMouseWheel"
               PreviewMouseLeftButtonDown="PanHost_PreviewMouseLeftButtonDown"
               PreviewMouseLeftButtonUp="PanHost_PreviewMouseLeftButtonUp"
-              PreviewMouseMove="PanHost_PreviewMouseMove">
+              PreviewMouseMove="PanHost_PreviewMouseMove"
+              ManipulationStarting="PanHost_ManipulationStarting"
+              ManipulationDelta="PanHost_ManipulationDelta">
             <Image x:Name="SourceImage"
                    Source="{Binding Image}"
                    Width="{Binding Image.PixelWidth}"

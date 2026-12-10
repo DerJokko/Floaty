@@ -124,7 +124,10 @@
                        PageMode="Continuous"
                        SelectionBrush="#557C9DFF"
                        SelectionBorderBrush="#A8B9FF"
-                       SelectionBorderThickness="1" />
+                       SelectionBorderThickness="1"
+                       IsManipulationEnabled="True"
+                       ManipulationStarting="Renderer_ManipulationStarting"
+                       ManipulationDelta="Renderer_ManipulationDelta" />
         <Border Panel.ZIndex="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"

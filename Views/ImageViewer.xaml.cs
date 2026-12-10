@@ -115,6 +115,30 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
         e.Handled = true;
     }
 
+    private void PanHost_ManipulationStarting(object sender, ManipulationStartingEventArgs e)
+    {
+        e.ManipulationContainer = PanHost;
+        e.Mode = ManipulationModes.Scale | ManipulationModes.Translate;
+        e.Handled = true;
+    }
+
+    private void PanHost_ManipulationDelta(object sender, ManipulationDeltaEventArgs e)
+    {
+        var delta = e.DeltaManipulation;
+        var scale = (delta.Scale.X + delta.Scale.Y) / 2;
+        if (Math.Abs(scale - 1) > 0.001)
+            ZoomAt(_zoom * scale, e.ManipulationOrigin);
+
+        if (Math.Abs(delta.Translation.X) > 0.01 || Math.Abs(delta.Translation.Y) > 0.01)
+        {
+            _isFit = false;
+            PanTransform.X += delta.Translation.X;
+            PanTransform.Y += delta.Translation.Y;
+        }
+
+        e.Handled = true;
+    }
+
     private void PanHost_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_isFit)
