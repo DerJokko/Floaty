@@ -111,6 +111,10 @@ public sealed class PdfiumTests
         double dpiScale = 1;
         int renderedPixelWidth = 0;
         double displayedPixelWidth = 0;
+        int nextPagePixelWidth = 0;
+        double nextPageDisplayedPixelWidth = 0;
+        double nextPageResolutionAfterNavigation = 0;
+        double previousPageResolutionAfterNavigation = 0;
 
         var thread = new Thread(() =>
         {
@@ -128,7 +132,7 @@ public sealed class PdfiumTests
 
                 var renderer = viewer.FindName("Renderer") as PDFViewer
                     ?? throw new InvalidOperationException("The PDF renderer was not found.");
-                var stream = new MemoryStream(CreatePdf("Fit width test"));
+                var stream = new MemoryStream(CreateMultipagePdf(2));
                 var document = PdfDocument.Load(stream);
                 renderer.Document = document;
                 window.UpdateLayout();
@@ -149,19 +153,49 @@ public sealed class PdfiumTests
                 rendererFlags = renderer.Flags;
                 dpiScale = VisualTreeHelper.GetDpi(renderer).DpiScaleX;
                 if (!PumpDispatcherUntil(
-                        () => FindVisualChildren<Image>(renderer).Any(image => image.Source is BitmapSource),
+                        () => renderer.Items[0] is Image currentPage
+                            && currentPage.Source is BitmapSource currentBitmap
+                            && currentBitmap.PixelWidth >= currentPage.ActualWidth * dpiScale
+                            && renderer.Items[1] is Image nextPage
+                            && nextPage.Source is BitmapSource,
                         TimeSpan.FromSeconds(5)))
                 {
-                    throw new TimeoutException("The fitted PDF page did not render.");
+                    throw new TimeoutException("The visible PDF page did not reach full resolution.");
                 }
 
-                var pageImage = FindVisualChildren<Image>(renderer)
-                    .FirstOrDefault(image => image.Source is BitmapSource)
-                    ?? throw new InvalidOperationException("The fitted PDF page has not rendered.");
-                var pageBitmap = pageImage.Source as BitmapSource
-                    ?? throw new InvalidOperationException("The fitted PDF page has no bitmap source.");
-                renderedPixelWidth = pageBitmap.PixelWidth;
-                displayedPixelWidth = pageImage.ActualWidth * dpiScale;
+                var currentPageImage = renderer.Items[0] as Image
+                    ?? throw new InvalidOperationException("The first PDF page image was not found.");
+                var currentBitmap = currentPageImage.Source as BitmapSource
+                    ?? throw new InvalidOperationException("The visible PDF page has no bitmap source.");
+                renderedPixelWidth = currentBitmap.PixelWidth;
+                displayedPixelWidth = currentPageImage.ActualWidth * dpiScale;
+                var nextPageImage = renderer.Items[1] as Image
+                    ?? throw new InvalidOperationException("The next PDF page image was not found.");
+                var nextPageBitmap = nextPageImage.Source as BitmapSource
+                    ?? throw new InvalidOperationException("The next PDF page has not rendered.");
+                nextPagePixelWidth = nextPageBitmap.PixelWidth;
+                nextPageDisplayedPixelWidth = nextPageImage.ActualWidth * dpiScale;
+
+                var scrollViewer = FindVisualChildren<ScrollViewer>(renderer)
+                    .OrderByDescending(candidate => candidate.ActualWidth)
+                    .First();
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.ScrollableHeight);
+                window.UpdateLayout();
+                if (!PumpDispatcherUntil(
+                        () => renderer.Items[1] is Image visiblePage
+                            && visiblePage.Source is BitmapSource visibleBitmap
+                            && visibleBitmap.PixelWidth >= visiblePage.ActualWidth * dpiScale,
+                        TimeSpan.FromSeconds(5)))
+                {
+                    throw new TimeoutException("The newly visible PDF page did not reach full resolution.");
+                }
+
+                nextPageResolutionAfterNavigation =
+                    ((BitmapSource)nextPageImage.Source!).PixelWidth / nextPageImage.ActualWidth;
+                previousPageResolutionAfterNavigation =
+                    currentPageImage.Source is BitmapSource previousPageBitmap
+                        ? previousPageBitmap.PixelWidth / currentPageImage.ActualWidth
+                        : 0;
                 window.Close();
                 stream.Dispose();
             }
@@ -177,10 +211,14 @@ public sealed class PdfiumTests
         Assert.Null(layoutError);
         Assert.True(viewerWidth > contentWidth);
         Assert.InRange(scaledPageWidth + 12 - contentWidth, -1, 1);
-        Assert.Equal((int)Math.Round(72 * dpiScale), rendererDpi);
+        Assert.Equal(36, rendererDpi);
         Assert.True((rendererFlags & PdfRenderFlags.CorrectFromDpi) != 0);
         Assert.True(renderedPixelWidth + 1 >= displayedPixelWidth,
             $"Expected at least {displayedPixelWidth} render pixels, got {renderedPixelWidth}.");
+        Assert.True(nextPagePixelWidth < nextPageDisplayedPixelWidth * 0.75,
+            $"Expected the offscreen page to stay a low-resolution preview, got {nextPagePixelWidth} pixels.");
+        Assert.True(nextPageResolutionAfterNavigation >= dpiScale - 0.01);
+        Assert.True(previousPageResolutionAfterNavigation < 0.75);
     }
 
     [Fact]
