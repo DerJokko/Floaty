@@ -6,8 +6,8 @@ Floaty is a lightweight, always-on-top viewer for images and PDFs on Windows. Ke
 
 Download the latest release:
 
-- [Installer](https://github.com/DerJokko/Floaty/releases/latest/download/Floaty-Setup.exe) — installs Floaty for your Windows user and can create a desktop shortcut.
-- [Portable version](https://github.com/DerJokko/Floaty/releases/latest/download/Floaty-Portable.exe) — run the single executable without installing.
+- [Installer](https://github.com/DerJokko/Floaty/releases/latest/download/Floaty-Setup.exe) - installs Floaty for your Windows user and can create a desktop shortcut.
+- [Portable version](https://github.com/DerJokko/Floaty/releases/latest/download/Floaty-Portable.exe) - run the single executable without installing.
 
 Floaty is currently available for 64-bit Windows 10 and 11. The installer adds Floaty to Windows' “Open with” list without changing your default apps.
 
