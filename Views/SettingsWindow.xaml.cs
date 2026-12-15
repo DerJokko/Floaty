@@ -10,12 +10,14 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         AlwaysOnTopCheckBox.IsChecked = settings.AlwaysOnTop;
         ReopenLastFilesCheckBox.IsChecked = settings.ReopenLastFiles;
+        RememberPdfPagesCheckBox.IsChecked = settings.RememberPdfPages;
         TouchResizeBorderCheckBox.IsChecked = settings.TouchResizeBorder;
         ShowCornerMoveHandlesCheckBox.IsChecked = settings.ShowCornerMoveHandles;
     }
 
     public bool AlwaysOnTop => AlwaysOnTopCheckBox.IsChecked == true;
     public bool ReopenLastFiles => ReopenLastFilesCheckBox.IsChecked == true;
+    public bool RememberPdfPages => RememberPdfPagesCheckBox.IsChecked == true;
     public bool TouchResizeBorder => TouchResizeBorderCheckBox.IsChecked == true;
     public bool ShowCornerMoveHandles => ShowCornerMoveHandlesCheckBox.IsChecked == true;
 

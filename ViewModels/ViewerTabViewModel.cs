@@ -6,11 +6,13 @@ namespace Floaty.ViewModels;
 public sealed class ViewerTabViewModel : ViewModelBase
 {
     private BitmapSource? _image;
+    private int _lastPdfPageIndex;
 
-    public ViewerTabViewModel(string path, DocumentKind kind)
+    public ViewerTabViewModel(string path, DocumentKind kind, int lastPdfPageIndex = 0)
     {
         Path = System.IO.Path.GetFullPath(path);
         Kind = kind;
+        _lastPdfPageIndex = Math.Max(0, lastPdfPageIndex);
         Title = System.IO.Path.GetFileName(path);
         FileTypeTitle = System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
         if (string.IsNullOrEmpty(FileTypeTitle))
@@ -23,6 +25,16 @@ public sealed class ViewerTabViewModel : ViewModelBase
     public DocumentKind Kind { get; }
     public bool IsImage => Kind == DocumentKind.Image;
     public bool IsPdf => Kind == DocumentKind.Pdf;
+
+    public int LastPdfPageIndex
+    {
+        get => _lastPdfPageIndex;
+        set
+        {
+            if (value >= 0)
+                SetProperty(ref _lastPdfPageIndex, value);
+        }
+    }
 
     public BitmapSource? Image
     {

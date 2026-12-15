@@ -580,6 +580,7 @@ public partial class MainWindow : Window
             return;
 
         _viewModel.Settings.ReopenLastFiles = dialog.ReopenLastFiles;
+        _viewModel.SetRememberPdfPages(dialog.RememberPdfPages);
         _viewModel.Settings.TouchResizeBorder = dialog.TouchResizeBorder;
         _viewModel.Settings.ShowCornerMoveHandles = dialog.ShowCornerMoveHandles;
         _viewModel.AlwaysOnTop = dialog.AlwaysOnTop;

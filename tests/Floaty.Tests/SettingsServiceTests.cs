@@ -22,9 +22,15 @@ public sealed class SettingsServiceTests
                 AlwaysOnTop = false,
                 DarkMode = false,
                 ReopenLastFiles = true,
+                RememberPdfPages = true,
                 TouchResizeBorder = true,
                 ShowCornerMoveHandles = true,
-                LastFiles = ["first.png", "second.pdf"]
+                LastFiles = ["first.png", "second.pdf"],
+                PdfPagePositions = new Dictionary<string, int>
+                {
+                    ["C:\\docs\\first.pdf"] = 2,
+                    ["C:\\docs\\second.pdf"] = 8
+                }
             };
             var service = new SettingsService(path);
 
@@ -38,9 +44,11 @@ public sealed class SettingsServiceTests
             Assert.Equal(settings.AlwaysOnTop, loaded.AlwaysOnTop);
             Assert.Equal(settings.DarkMode, loaded.DarkMode);
             Assert.Equal(settings.ReopenLastFiles, loaded.ReopenLastFiles);
+            Assert.Equal(settings.RememberPdfPages, loaded.RememberPdfPages);
             Assert.Equal(settings.TouchResizeBorder, loaded.TouchResizeBorder);
             Assert.Equal(settings.ShowCornerMoveHandles, loaded.ShowCornerMoveHandles);
             Assert.Equal(settings.LastFiles, loaded.LastFiles);
+            Assert.Equal(settings.PdfPagePositions, loaded.PdfPagePositions);
         }
         finally
         {

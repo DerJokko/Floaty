@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="Floaty-Einstellungen"
         Width="410"
-        Height="280"
+        Height="310"
         WindowStyle="None"
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
@@ -128,6 +128,10 @@
                               Margin="0,0,0,12" />
                     <CheckBox x:Name="ReopenLastFilesCheckBox"
                               Content="Zuletzt geöffnete Dateien beim Start wieder öffnen"
+                              Style="{StaticResource SettingsCheckBoxStyle}"
+                              Margin="0,0,0,12" />
+                    <CheckBox x:Name="RememberPdfPagesCheckBox"
+                              Content="Letzte PDF-Seite je Datei merken"
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Margin="0,0,0,12" />
                     <CheckBox x:Name="TouchResizeBorderCheckBox"

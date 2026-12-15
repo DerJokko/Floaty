@@ -14,6 +14,7 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 - PDFium-Rendering mit Seitennavigation, Zoom, Textauswahl und Kopieren; sichtbare Seiten skalieren sofort auf die neue Zoomstufe, während die höhere Renderauflösung nachgeladen wird. `Shift`+Mausrad verschiebt die Seite horizontal bis zu ihren Rändern.
 - Die vertikale PDF-Scrollbar bleibt fest rechts sichtbar; der Canvas endet links davon und PDF-Fit berücksichtigt diese nutzbare Breite. Horizontales Panning bleibt mit Shift+Mausrad ohne horizontale Leiste möglich.
 - Einzeilige Werkzeugleiste mit platzsparenden Tabs; bei wenig Platz zeigen Tabs nur den Dateityp
+- Beim Schließen eines Tabs wird zum zuletzt aktiven Tab gewechselt
 - Wenn die Tabs nicht mehr passen, lassen sie sich über ein Symbol-Dropdown auswählen
 - Schwebende PDF-Leiste für Seitenwechsel, Zoom, Fit und Kopieren; kontrastreiche dunkle Menüs
 - Statussymbol für „Immer im Vordergrund“ mit Punkt über/unter dem Querstrich
@@ -23,7 +24,7 @@ Floaty ist ein kompakter Windows-Bild- und PDF-Viewer auf Basis von WPF und .NET
 - Hochauflösende PDF-Ausschnitte und Kopie des sichtbaren Viewer-Inhalts
 - Datei-Dialog, Datei-/Ordner-Drop, Kommandozeilenargumente und Tab-Kontextmenü
 - Single-Instance-Betrieb über Named Pipes
-- Persistente Fenstergröße, Position, Always-on-top-Einstellung und optional letzte Dateien
+- Persistente Fenstergröße, Position, Always-on-top-Einstellung, optional letzte Dateien und letzte PDF-Seite je Datei
 - Inno-Setup-Skript mit Explorer-„Öffnen mit“-Registrierung und Uninstall-Aufräumung
 
 ## Architektur

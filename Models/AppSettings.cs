@@ -9,8 +9,10 @@ public sealed class AppSettings
     public bool AlwaysOnTop { get; set; } = true;
     public bool DarkMode { get; set; } = true;
     public bool ReopenLastFiles { get; set; }
+    public bool RememberPdfPages { get; set; }
     public bool TouchResizeBorder { get; set; }
     public bool ShowCornerMoveHandles { get; set; }
     public string ZoomMode { get; set; } = "Fit";
     public List<string> LastFiles { get; set; } = [];
+    public Dictionary<string, int> PdfPagePositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

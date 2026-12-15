@@ -8,7 +8,9 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Floaty.Services;
 using Floaty.Views;
+using Floaty.ViewModels;
 using PdfiumViewer;
 using PdfiumViewer.Core;
 using PdfiumViewer.Enums;
@@ -219,6 +221,70 @@ public sealed class PdfiumTests
             $"Expected the offscreen page to stay a low-resolution preview, got {nextPagePixelWidth} pixels.");
         Assert.True(nextPageResolutionAfterNavigation >= dpiScale - 0.01);
         Assert.True(previousPageResolutionAfterNavigation < 0.75);
+    }
+
+    [Fact]
+    public void PdfViewerRestoresTheSavedPageWhenLoadingATab()
+    {
+        Exception? loadError = null;
+        int restoredPageIndex = -1;
+        string? displayedPageNumber = null;
+        var root = Path.Combine(Path.GetTempPath(), $"FloatyPdfRestore-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var path = Path.Combine(root, "multipage.pdf");
+        File.WriteAllBytes(path, CreateMultipagePdf(8));
+
+        var thread = new Thread(() =>
+        {
+            Window? window = null;
+            PDFViewer? renderer = null;
+            try
+            {
+                var tab = new ViewerTabViewModel(path, DocumentKind.Pdf, 4);
+                var viewer = new PdfViewer { DataContext = tab };
+                window = new Window
+                {
+                    Width = 360,
+                    Height = 260,
+                    Content = viewer
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                renderer = viewer.FindName("Renderer") as PDFViewer
+                    ?? throw new InvalidOperationException("The PDF renderer was not found.");
+                var pageNumber = viewer.FindName("PageNumber") as TextBox
+                    ?? throw new InvalidOperationException("The PDF page number field was not found.");
+                if (!PumpDispatcherUntil(
+                        () => renderer.PageCount == 8 && pageNumber.Text == "5",
+                        TimeSpan.FromSeconds(10)))
+                {
+                    throw new TimeoutException(
+                        $"Expected to restore page 5, but displayed page {pageNumber.Text}.");
+                }
+
+                restoredPageIndex = tab.LastPdfPageIndex;
+                displayedPageNumber = pageNumber.Text;
+            }
+            catch (Exception exception)
+            {
+                loadError = exception;
+            }
+            finally
+            {
+                if (renderer?.Document is not null)
+                    renderer.Document = null;
+                window?.Close();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        Directory.Delete(root, recursive: true);
+
+        Assert.Null(loadError);
+        Assert.Equal(4, restoredPageIndex);
+        Assert.Equal("5", displayedPageNumber);
     }
 
     [Fact]

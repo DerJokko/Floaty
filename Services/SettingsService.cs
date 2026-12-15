@@ -36,6 +36,16 @@ public sealed class SettingsService
             settings.WindowHeight = 520;
         if (settings.LastFiles is null)
             settings.LastFiles = [];
+        settings.PdfPagePositions = settings.PdfPagePositions is null
+            ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, int>(settings.PdfPagePositions, StringComparer.OrdinalIgnoreCase);
+        foreach (var path in settings.PdfPagePositions
+            .Where(entry => string.IsNullOrWhiteSpace(entry.Key) || entry.Value < 0)
+            .Select(entry => entry.Key)
+            .ToArray())
+        {
+            settings.PdfPagePositions.Remove(path);
+        }
 
         return settings;
     }

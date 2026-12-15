@@ -7,6 +7,7 @@ namespace Floaty.ViewModels;
 
 public sealed class MainViewModel : ViewModelBase
 {
+    private readonly List<ViewerTabViewModel> _recentTabs = [];
     private ViewerTabViewModel? _selectedTab;
     private bool _alwaysOnTop;
     private bool _darkMode;
@@ -26,7 +27,14 @@ public sealed class MainViewModel : ViewModelBase
     public ViewerTabViewModel? SelectedTab
     {
         get => _selectedTab;
-        set => SetProperty(ref _selectedTab, value);
+        set
+        {
+            if (!SetProperty(ref _selectedTab, value) || value is null)
+                return;
+
+            _recentTabs.Remove(value);
+            _recentTabs.Insert(0, value);
+        }
     }
 
     public bool AlwaysOnTop
@@ -76,12 +84,20 @@ public sealed class MainViewModel : ViewModelBase
                     if (!File.Exists(path) || !FileService.TryGetKind(path, out var kind))
                         continue;
 
-                    var tab = new ViewerTabViewModel(path, kind);
+                    var fullPath = Path.GetFullPath(path);
+                    var lastPdfPageIndex = kind == DocumentKind.Pdf
+                        && Settings.RememberPdfPages
+                        && Settings.PdfPagePositions.TryGetValue(fullPath, out var savedPageIndex)
+                            ? savedPageIndex
+                            : 0;
+                    var tab = new ViewerTabViewModel(path, kind, lastPdfPageIndex);
+                    tab.PropertyChanged += Tab_PropertyChanged;
                     if (kind == DocumentKind.Image)
                         tab.Image = await ImageService.LoadAsync(path);
 
                     Tabs.Add(tab);
                     SelectedTab = tab;
+                    SavePdfPagePosition(tab);
                 }
                 catch (Exception exception) when (exception is IOException
                     or UnauthorizedAccessException
@@ -108,10 +124,16 @@ public sealed class MainViewModel : ViewModelBase
         if (tab is null || !Tabs.Contains(tab))
             return;
 
+        var wasSelected = ReferenceEquals(SelectedTab, tab);
         var index = Tabs.IndexOf(tab);
+        var previousTab = _recentTabs.FirstOrDefault(candidate =>
+            !ReferenceEquals(candidate, tab) && Tabs.Contains(candidate));
+        SavePdfPagePosition(tab);
         Tabs.Remove(tab);
-        if (ReferenceEquals(SelectedTab, tab))
-            SelectedTab = Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)];
+        _recentTabs.Remove(tab);
+        if (wasSelected)
+            SelectedTab = previousTab
+                ?? (Tabs.Count == 0 ? null : Tabs[Math.Min(index, Tabs.Count - 1)]);
     }
 
     public void CloseOtherTabs(ViewerTabViewModel? keep)
@@ -120,18 +142,62 @@ public sealed class MainViewModel : ViewModelBase
             return;
 
         foreach (var tab in Tabs.Where(tab => !ReferenceEquals(tab, keep)).ToArray())
+        {
+            SavePdfPagePosition(tab);
             Tabs.Remove(tab);
+            _recentTabs.Remove(tab);
+        }
         SelectedTab = keep;
+        _recentTabs.RemoveAll(tab => !Tabs.Contains(tab));
+        _recentTabs.Remove(keep);
+        _recentTabs.Insert(0, keep);
     }
 
     public void CloseAllTabs()
     {
+        foreach (var tab in Tabs)
+            SavePdfPagePosition(tab);
         Tabs.Clear();
+        _recentTabs.Clear();
         SelectedTab = null;
     }
 
     public void SaveRecentFiles()
     {
         Settings.LastFiles = Tabs.Select(tab => tab.Path).ToList();
+        foreach (var tab in Tabs)
+            SavePdfPagePosition(tab);
+    }
+
+    public void SetRememberPdfPages(bool remember)
+    {
+        if (Settings.RememberPdfPages == remember)
+            return;
+
+        Settings.RememberPdfPages = remember;
+        if (remember)
+        {
+            foreach (var tab in Tabs)
+                SavePdfPagePosition(tab);
+        }
+        else
+        {
+            Settings.PdfPagePositions.Clear();
+        }
+    }
+
+    private void Tab_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is ViewerTabViewModel tab
+            && e.PropertyName == nameof(ViewerTabViewModel.LastPdfPageIndex))
+        {
+            SavePdfPagePosition(tab);
+        }
+    }
+
+    private void SavePdfPagePosition(ViewerTabViewModel tab)
+    {
+        if (Settings.RememberPdfPages && tab.IsPdf)
+            Settings.PdfPagePositions[tab.Path] = tab.LastPdfPageIndex;
     }
 }
