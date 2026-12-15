@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Floaty.Views;
 using PdfiumViewer;
@@ -105,6 +106,11 @@ public sealed class PdfiumTests
         double viewerWidth = 0;
         double contentWidth = 0;
         double scaledPageWidth = 0;
+        int rendererDpi = 0;
+        PdfRenderFlags rendererFlags = PdfRenderFlags.None;
+        double dpiScale = 1;
+        int renderedPixelWidth = 0;
+        double displayedPixelWidth = 0;
 
         var thread = new Thread(() =>
         {
@@ -139,6 +145,23 @@ public sealed class PdfiumTests
                 viewerWidth = renderer.ActualWidth;
                 contentWidth = contentPresenter.ActualWidth;
                 scaledPageWidth = renderer.Zoom * document.Pages[0].Size.Width;
+                rendererDpi = renderer.Dpi;
+                rendererFlags = renderer.Flags;
+                dpiScale = VisualTreeHelper.GetDpi(renderer).DpiScaleX;
+                if (!PumpDispatcherUntil(
+                        () => FindVisualChildren<Image>(renderer).Any(image => image.Source is BitmapSource),
+                        TimeSpan.FromSeconds(5)))
+                {
+                    throw new TimeoutException("The fitted PDF page did not render.");
+                }
+
+                var pageImage = FindVisualChildren<Image>(renderer)
+                    .FirstOrDefault(image => image.Source is BitmapSource)
+                    ?? throw new InvalidOperationException("The fitted PDF page has not rendered.");
+                var pageBitmap = pageImage.Source as BitmapSource
+                    ?? throw new InvalidOperationException("The fitted PDF page has no bitmap source.");
+                renderedPixelWidth = pageBitmap.PixelWidth;
+                displayedPixelWidth = pageImage.ActualWidth * dpiScale;
                 window.Close();
                 stream.Dispose();
             }
@@ -153,7 +176,61 @@ public sealed class PdfiumTests
 
         Assert.Null(layoutError);
         Assert.True(viewerWidth > contentWidth);
-        Assert.InRange(scaledPageWidth - contentWidth, -1, 1);
+        Assert.InRange(scaledPageWidth + 12 - contentWidth, -1, 1);
+        Assert.Equal((int)Math.Round(72 * dpiScale), rendererDpi);
+        Assert.True((rendererFlags & PdfRenderFlags.CorrectFromDpi) != 0);
+        Assert.True(renderedPixelWidth + 1 >= displayedPixelWidth,
+            $"Expected at least {displayedPixelWidth} render pixels, got {renderedPixelWidth}.");
+    }
+
+    [Fact]
+    public void PdfPanelDoesNotRemeasureForSmallScrollOffsets()
+    {
+        Exception? layoutError = null;
+        bool measureStayedValid = false;
+        bool arrangeWasInvalidated = false;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var viewer = new PdfViewer();
+                var window = new Window
+                {
+                    Width = 360,
+                    Height = 260,
+                    Content = viewer
+                };
+                window.Show();
+                window.UpdateLayout();
+
+                var renderer = viewer.FindName("Renderer") as PDFViewer
+                    ?? throw new InvalidOperationException("The PDF renderer was not found.");
+                using var stream = new MemoryStream(CreateMultipagePdf(8));
+                using var document = PdfDocument.Load(stream);
+                renderer.Document = document;
+                window.UpdateLayout();
+
+                var panel = FindVisualChildren<VirtualizingPdfPanel>(renderer)
+                    .FirstOrDefault()
+                    ?? throw new InvalidOperationException("The virtualizing PDF panel was not found.");
+                panel.SetVerticalOffset(1);
+                measureStayedValid = panel.IsMeasureValid;
+                arrangeWasInvalidated = !panel.IsArrangeValid;
+                window.Close();
+            }
+            catch (Exception exception)
+            {
+                layoutError = exception;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(layoutError);
+        Assert.True(measureStayedValid);
+        Assert.True(arrangeWasInvalidated);
     }
 
     [Fact]

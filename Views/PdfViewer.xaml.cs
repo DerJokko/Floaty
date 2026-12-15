@@ -20,6 +20,7 @@ namespace Floaty.Views;
 public partial class PdfViewer : UserControl, IRegionCropProvider
 {
     private const double ZoomStep = 1.1;
+    private const double PageHorizontalInset = 12;
     private CancellationTokenSource? _loadCancellation;
     private PdfDocument? _loadedDocument;
     private string? _loadingPath;
@@ -323,6 +324,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (!_fitToWidth || Renderer.Document is null || Renderer.PageCount == 0)
             return;
 
+        UpdateRendererDpi();
         var availableWidth = 0d;
         foreach (var scrollViewer in _scrollViewers)
         {
@@ -338,13 +340,38 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             return;
 
         Renderer.FitWidth = false;
-        Renderer.Zoom = Math.Clamp(availableWidth / pageWidth, Renderer.ZoomMin, Renderer.ZoomMax);
+        Renderer.Zoom = Math.Clamp(
+            Math.Max(0, availableWidth - PageHorizontalInset) / pageWidth,
+            Renderer.ZoomMin,
+            Renderer.ZoomMax);
+    }
+
+    private void Renderer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Renderer.Document is not null)
+            UpdateRendererDpi();
+
+        if (_fitToWidth && e.WidthChanged)
+            FitToAvailableWidth();
     }
 
     private void ScrollContentPresenter_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (_fitToWidth && e.WidthChanged)
             FitToAvailableWidth();
+    }
+
+    private void UpdateRendererDpi()
+    {
+        var dpiScale = VisualTreeHelper.GetDpi(Renderer).DpiScaleX;
+        // CorrectFromDpi multiplies the bitmap dimensions by Dpi / 72.
+        var dpi = Math.Max(1, (int)Math.Round(72 * dpiScale));
+        if (Renderer.Dpi != dpi)
+            Renderer.Dpi = dpi;
+
+        var flags = Renderer.Flags | PdfRenderFlags.CorrectFromDpi;
+        if (Renderer.Flags != flags)
+            Renderer.Flags = flags;
     }
 
     private void Viewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)

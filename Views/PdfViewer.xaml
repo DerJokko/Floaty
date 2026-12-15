@@ -8,6 +8,9 @@
              Unloaded="Viewer_Unloaded"
              PreviewMouseWheel="Viewer_PreviewMouseWheel">
     <UserControl.Resources>
+        <Style TargetType="{x:Type Image}">
+            <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+        </Style>
         <Style x:Key="PdfScrollBarRepeatButtonStyle" TargetType="{x:Type RepeatButton}">
             <Setter Property="Focusable" Value="False" />
             <Setter Property="IsTabStop" Value="False" />
@@ -140,6 +143,7 @@
                        SelectionBrush="#557C9DFF"
                        SelectionBorderBrush="#A8B9FF"
                        SelectionBorderThickness="1"
+                       SizeChanged="Renderer_SizeChanged"
                        IsManipulationEnabled="True"
                        ManipulationStarting="Renderer_ManipulationStarting"
                        ManipulationDelta="Renderer_ManipulationDelta"

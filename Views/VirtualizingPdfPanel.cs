@@ -72,10 +72,7 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
             return new Size(_viewportWidth, _viewportHeight);
 
         UpdateScrollMetrics(_itemWidth, _itemHeight * itemCount);
-        var firstVisible = Math.Max(0, (int)Math.Floor(_verticalOffset / _itemHeight) - 1);
-        var lastVisible = Math.Min(
-            itemCount - 1,
-            (int)Math.Ceiling((_verticalOffset + _viewportHeight) / _itemHeight) + 1);
+        var (firstVisible, lastVisible) = GetRealizationRange(_verticalOffset, itemCount);
         var neededIndices = new HashSet<int> { 0 };
         for (var index = firstVisible; index <= lastVisible; index++)
             neededIndices.Add(index);
@@ -142,8 +139,14 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
         if (Math.Abs(next - _verticalOffset) < 0.01)
             return;
 
+        var itemCount = ItemsControl.GetItemsOwner(this)?.Items.Count ?? 0;
+        var previousRange = GetRealizationRange(_verticalOffset, itemCount);
         _verticalOffset = next;
-        InvalidateMeasure();
+        if (previousRange != GetRealizationRange(_verticalOffset, itemCount))
+            InvalidateMeasure();
+        else
+            InvalidateArrange();
+
         _scrollOwner?.InvalidateScrollInfo();
     }
 
@@ -171,6 +174,16 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
 
     private static double GetViewportDimension(double available, double fallback) =>
         double.IsFinite(available) ? Math.Max(0, available) : Math.Max(0, fallback);
+
+    private (int First, int Last) GetRealizationRange(double offset, int itemCount)
+    {
+        if (itemCount == 0 || _itemHeight <= 0 || !double.IsFinite(_itemHeight))
+            return (0, itemCount - 1);
+
+        return (
+            Math.Max(0, (int)Math.Floor(offset / _itemHeight) - 1),
+            Math.Min(itemCount - 1, (int)Math.Ceiling((offset + _viewportHeight) / _itemHeight) + 1));
+    }
 
     private void UpdateScrollMetrics(double extentWidth, double extentHeight)
     {
