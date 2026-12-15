@@ -1,5 +1,5 @@
 #define AppName "Floaty"
-#define AppVersion "1.0.0"
+#define AppVersion "1.2.0"
 #define AppExeName "Floaty.exe"
 
 [Setup]
@@ -20,7 +20,7 @@ Compression=lzma2
 SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.2.0.0
 VersionInfoProductName=Floaty
 
 [Languages]
