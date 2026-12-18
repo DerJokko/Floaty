@@ -8,6 +8,7 @@ namespace Floaty.Views;
 public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
 {
     private const double LineScrollAmount = 48;
+    private readonly TranslateTransform _offsetTransform = new();
     private double _extentWidth;
     private double _extentHeight;
     private double _viewportWidth;
@@ -89,14 +90,17 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var left = Math.Max(0, (finalSize.Width - _itemWidth) / 2) - _horizontalOffset;
+        var left = Math.Max(0, (finalSize.Width - _itemWidth) / 2);
+        _offsetTransform.X = -_horizontalOffset;
+        _offsetTransform.Y = -_verticalOffset;
         foreach (UIElement child in InternalChildren)
         {
             var index = OwnerGenerator?.IndexFromContainer(child) ?? -1;
             if (index < 0)
                 continue;
 
-            var top = index * _itemHeight - _verticalOffset;
+            EnsureOffsetTransform(child);
+            var top = index * _itemHeight;
             child.Arrange(new Rect(left, top, _itemWidth, _itemHeight));
         }
 
@@ -126,7 +130,7 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
             return;
 
         _horizontalOffset = next;
-        InvalidateArrange();
+        _offsetTransform.X = -_horizontalOffset;
         _scrollOwner?.InvalidateScrollInfo();
     }
 
@@ -142,10 +146,9 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
         var itemCount = ItemsControl.GetItemsOwner(this)?.Items.Count ?? 0;
         var previousRange = GetRealizationRange(_verticalOffset, itemCount);
         _verticalOffset = next;
+        _offsetTransform.Y = -_verticalOffset;
         if (previousRange != GetRealizationRange(_verticalOffset, itemCount))
             InvalidateMeasure();
-        else
-            InvalidateArrange();
 
         _scrollOwner?.InvalidateScrollInfo();
     }
@@ -195,8 +198,29 @@ public sealed class VirtualizingPdfPanel : VirtualizingPanel, IScrollInfo
         _extentHeight = nextHeight;
         _horizontalOffset = Math.Clamp(_horizontalOffset, 0, Math.Max(0, _extentWidth - _viewportWidth));
         _verticalOffset = Math.Clamp(_verticalOffset, 0, Math.Max(0, _extentHeight - _viewportHeight));
+        _offsetTransform.X = -_horizontalOffset;
+        _offsetTransform.Y = -_verticalOffset;
         if (changed)
             _scrollOwner?.InvalidateScrollInfo();
+    }
+
+    private void EnsureOffsetTransform(UIElement child)
+    {
+        if (child.RenderTransform is TransformGroup existingGroup
+            && existingGroup.Children.Contains(_offsetTransform))
+        {
+            return;
+        }
+
+        var transformGroup = new TransformGroup();
+        if (child.RenderTransform is { } existingTransform
+            && !ReferenceEquals(existingTransform, Transform.Identity))
+        {
+            transformGroup.Children.Add(existingTransform);
+        }
+
+        transformGroup.Children.Add(_offsetTransform);
+        child.RenderTransform = transformGroup;
     }
 
     private void RealizeContainer(int index)

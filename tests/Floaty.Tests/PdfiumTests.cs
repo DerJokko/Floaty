@@ -283,6 +283,14 @@ public sealed class PdfiumTests
                 window.UpdateLayout();
                 if (Math.Abs(scrollViewer.VerticalOffset - sectionDistance) > 1)
                     throw new InvalidOperationException("Next-section navigation did not scroll by one overlapping viewport.");
+                if (renderer.ItemContainerGenerator.ContainerFromIndex(0) is not FrameworkElement firstPageContainer
+                    || firstPageContainer.RenderTransform is not TransformGroup firstPageTransforms
+                    || !firstPageTransforms.Children
+                        .OfType<TranslateTransform>()
+                        .Any(transform => Math.Abs(transform.Y + scrollViewer.VerticalOffset) < 1))
+                {
+                    throw new InvalidOperationException("The PDF page offset was not applied as a render transform.");
+                }
 
                 previousSectionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, previousSectionButton));
                 window.UpdateLayout();
@@ -438,7 +446,7 @@ public sealed class PdfiumTests
     {
         Exception? layoutError = null;
         bool measureStayedValid = false;
-        bool arrangeWasInvalidated = false;
+        bool arrangeStayedValid = false;
 
         var thread = new Thread(() =>
         {
@@ -466,7 +474,7 @@ public sealed class PdfiumTests
                     ?? throw new InvalidOperationException("The virtualizing PDF panel was not found.");
                 panel.SetVerticalOffset(1);
                 measureStayedValid = panel.IsMeasureValid;
-                arrangeWasInvalidated = !panel.IsArrangeValid;
+                arrangeStayedValid = panel.IsArrangeValid;
                 window.Close();
             }
             catch (Exception exception)
@@ -480,7 +488,7 @@ public sealed class PdfiumTests
 
         Assert.Null(layoutError);
         Assert.True(measureStayedValid);
-        Assert.True(arrangeWasInvalidated);
+        Assert.True(arrangeStayedValid);
     }
 
     [Fact]

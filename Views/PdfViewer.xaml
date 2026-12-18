@@ -147,6 +147,7 @@
                        IsManipulationEnabled="True"
                        ManipulationStarting="Renderer_ManipulationStarting"
                        ManipulationDelta="Renderer_ManipulationDelta"
+                       ManipulationInertiaStarting="Renderer_ManipulationInertiaStarting"
                        ManipulationCompleted="Renderer_ManipulationCompleted"
                        PreviewMouseDown="Renderer_PreviewMouseDown"
                        PreviewTouchDown="Renderer_PreviewTouchDown"

@@ -22,6 +22,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private const double ZoomStep = 1.1;
     private const double PageHorizontalInset = 12;
     private const int PreviewRenderDpi = 54;
+    // 10 in/s² expressed as device-independent units per millisecond squared.
+    private const double TouchPanDeceleration = 0.00096;
     private const float BitmapDpi = 96;
     private static readonly DependencyPropertyDescriptor? PageImageSourceDescriptor =
         DependencyPropertyDescriptor.FromProperty(WpfImage.SourceProperty, typeof(WpfImage));
@@ -34,7 +36,6 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private readonly DispatcherTimer _wheelZoomTimer;
     private readonly DispatcherTimer _zoomOffsetTimer;
     private readonly DispatcherTimer _touchLongPressTimer;
-    private readonly DispatcherTimer _touchInertiaTimer;
     private readonly DispatcherTimer _highResolutionRenderTimer;
     private readonly HashSet<WpfImage> _pageImages = [];
     private readonly Dictionary<WpfImage, (int PageIndex, BitmapSource Preview, BitmapSource HighResolution)>
@@ -57,10 +58,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private Point _touchPreviewTransformCenter;
     private int? _touchSelectionId;
     private Point _touchSelectionStartPoint;
-    private Point _touchPanLastPoint;
-    private int _touchPanLastTimestamp;
-    private Vector _touchPanVelocity;
-    private DateTime _touchInertiaLastTick;
+    private Vector _lastAppliedTouchTranslation;
+    private bool _isTouchInertiaActive;
     private bool _isReplacingPageSource;
     private int _touchSelectionPageIndex = -1;
     private int _touchSelectionStartIndex = -1;
@@ -93,11 +92,6 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             Interval = TimeSpan.FromMilliseconds(450)
         };
         _touchLongPressTimer.Tick += TouchLongPressTimer_Tick;
-        _touchInertiaTimer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(16)
-        };
-        _touchInertiaTimer.Tick += TouchInertiaTimer_Tick;
         _highResolutionRenderTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(100)
@@ -270,7 +264,6 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _wheelZoomTimer.Stop();
         _zoomOffsetTimer.Stop();
         _touchLongPressTimer.Stop();
-        _touchInertiaTimer.Stop();
         _highResolutionRenderTimer.Stop();
         _pendingWheelZoom = null;
         _pendingWheelZoomScrollViewer = null;
@@ -281,7 +274,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _isTouchSelecting = false;
         _isTouchSelectionArmed = false;
         _isTouchPanning = false;
-        _touchPanVelocity = default;
+        _isTouchInertiaActive = false;
         _hasSelectionHandles = false;
         _touchZoomScale = 1;
         TouchSelectionOverlay.Children.Clear();
@@ -556,8 +549,12 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private void HighResolutionRenderTimer_Tick(object? sender, EventArgs e)
     {
         _highResolutionRenderTimer.Stop();
-        if (Renderer.Document is not { } document)
+        if (_isTouchPanning
+            || _isTouchInertiaActive
+            || Renderer.Document is not { } document)
+        {
             return;
+        }
 
         var targetPageIndexes = GetHighResolutionPageIndexes();
         foreach (var (image, renderedPage) in _highResolutionPages.ToArray())
@@ -799,10 +796,22 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         scrollViewer.ScrollToVerticalOffset(verticalOffset);
     }
 
-    private ScrollViewer? GetPrimaryScrollViewer() =>
-        _scrollViewers
-            .OrderByDescending(viewer => viewer.ScrollableWidth + viewer.ScrollableHeight)
-            .FirstOrDefault();
+    private ScrollViewer? GetPrimaryScrollViewer()
+    {
+        ScrollViewer? primary = null;
+        var largestScrollableExtent = double.NegativeInfinity;
+        foreach (var scrollViewer in _scrollViewers)
+        {
+            var scrollableExtent = scrollViewer.ScrollableWidth + scrollViewer.ScrollableHeight;
+            if (scrollableExtent <= largestScrollableExtent)
+                continue;
+
+            primary = scrollViewer;
+            largestScrollableExtent = scrollableExtent;
+        }
+
+        return primary;
+    }
 
     private Point GetViewportCenter()
     {
@@ -818,6 +827,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         ApplyPendingWheelZoom();
         e.ManipulationContainer = Renderer;
         e.Mode = ManipulationModes.Scale | ManipulationModes.Translate;
+        _lastAppliedTouchTranslation = default;
         _touchStartZoom = Renderer.Zoom;
         _touchZoomScale = 1;
         _touchPreviewAnchor = new Point(double.NaN, double.NaN);
@@ -826,32 +836,65 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Renderer_ManipulationDelta(object sender, ManipulationDeltaEventArgs e)
     {
-        if (Renderer.Document is null || _activeTouchIds.Count < 2)
+        if (Renderer.Document is null
+            || (_activeTouchIds.Count == 0 && !_isTouchInertiaActive))
         {
             e.Handled = true;
             return;
         }
 
-        AttachScrollHandlers();
         var scrollViewer = GetPrimaryScrollViewer();
         if (scrollViewer is null)
             return;
 
         var delta = e.DeltaManipulation;
-        var scale = (delta.Scale.X + delta.Scale.Y) / 2;
-        if (Math.Abs(scale - 1) > 0.001)
+        if (_activeTouchIds.Count > 1)
         {
-            var minimumScale = Renderer.ZoomMin / _touchStartZoom;
-            var maximumScale = Renderer.ZoomMax / _touchStartZoom;
-            _touchZoomScale = Math.Clamp(_touchZoomScale * scale, minimumScale, maximumScale);
-            ApplyTouchPreviewScale(scrollViewer, _touchZoomScale, e.ManipulationOrigin);
+            var scale = (delta.Scale.X + delta.Scale.Y) / 2;
+            if (Math.Abs(scale - 1) > 0.001)
+            {
+                var minimumScale = Renderer.ZoomMin / _touchStartZoom;
+                var maximumScale = Renderer.ZoomMax / _touchStartZoom;
+                _touchZoomScale = Math.Clamp(_touchZoomScale * scale, minimumScale, maximumScale);
+                ApplyTouchPreviewScale(scrollViewer, _touchZoomScale, e.ManipulationOrigin);
+            }
+
+            if (Math.Abs(delta.Translation.X) > 0.01)
+                scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.Translation.X);
+            if (Math.Abs(delta.Translation.Y) > 0.01)
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Translation.Y);
+        }
+        else if (_isTouchInertiaActive)
+        {
+            if (Math.Abs(delta.Translation.X) > 0.01)
+                scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.Translation.X);
+            if (Math.Abs(delta.Translation.Y) > 0.01)
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Translation.Y);
+        }
+        else if (_activeTouchIds.Count == 1 && _isTouchPanning)
+        {
+            var cumulativeTranslation = e.CumulativeManipulation.Translation;
+            var panDelta = cumulativeTranslation - _lastAppliedTouchTranslation;
+            _lastAppliedTouchTranslation = cumulativeTranslation;
+            if (Math.Abs(panDelta.X) > 0.01)
+                scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - panDelta.X);
+            if (Math.Abs(panDelta.Y) > 0.01)
+                scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - panDelta.Y);
         }
 
-        if (Math.Abs(delta.Translation.X) > 0.01)
-            scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.Translation.X);
-        if (Math.Abs(delta.Translation.Y) > 0.01)
-            scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Translation.Y);
+        e.Handled = true;
+    }
 
+    private void Renderer_ManipulationInertiaStarting(object sender, ManipulationInertiaStartingEventArgs e)
+    {
+        if (!_isTouchPanning)
+        {
+            e.Handled = true;
+            return;
+        }
+
+        _isTouchInertiaActive = true;
+        e.TranslationBehavior.DesiredDeceleration = TouchPanDeceleration;
         e.Handled = true;
     }
 
@@ -872,7 +915,11 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         }
 
         _touchZoomScale = 1;
+        _lastAppliedTouchTranslation = default;
+        _isTouchInertiaActive = false;
+        _isTouchPanning = false;
         e.Handled = true;
+        UpdateActivePageRender();
     }
 
     private void ApplyTouchPreviewScale(ScrollViewer scrollViewer, double scale, Point rendererAnchor)
@@ -917,15 +964,14 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void Renderer_PreviewTouchDown(object sender, TouchEventArgs e)
     {
-        _touchInertiaTimer.Stop();
-        _touchPanVelocity = default;
+        _highResolutionRenderTimer.Stop();
         _activeTouchIds.Add(e.TouchDevice.Id);
         if (_activeTouchIds.Count == 1)
         {
+            _isTouchPanning = false;
+            _isTouchInertiaActive = false;
             _touchSelectionId = e.TouchDevice.Id;
             _touchSelectionStartPoint = e.GetTouchPoint(Renderer).Position;
-            _touchPanLastPoint = _touchSelectionStartPoint;
-            _touchPanLastTimestamp = e.Timestamp;
             _isTouchSelecting = false;
             _isTouchSelectionArmed = false;
             if (TryHitSelectionHandle(_touchSelectionStartPoint, out var isStartHandle))
@@ -951,6 +997,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         _isTouchSelecting = false;
         _isTouchSelectionArmed = false;
         _isTouchPanning = false;
+        _isTouchInertiaActive = false;
+        _lastAppliedTouchTranslation = default;
         ClearTouchSelection();
     }
 
@@ -961,21 +1009,20 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
         var point = e.GetTouchPoint(Renderer).Position;
         if (_isTouchPanning)
-        {
-            PanWithTouch(point, e.Timestamp);
-            e.Handled = true;
             return;
-        }
 
         if (!_isTouchSelectionArmed)
         {
-            e.Handled = true;
             if ((point - _touchSelectionStartPoint).Length >= 8)
             {
                 _touchLongPressTimer.Stop();
                 _isTouchPanning = true;
-                PanWithTouch(point, e.Timestamp);
             }
+            else
+            {
+                e.Handled = true;
+            }
+
             return;
         }
 
@@ -995,11 +1042,6 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private void Renderer_PreviewTouchUp(object sender, TouchEventArgs e)
     {
         _touchLongPressTimer.Stop();
-        if (_touchSelectionId == e.TouchDevice.Id && _isTouchPanning)
-        {
-            PanWithTouch(e.GetTouchPoint(Renderer).Position, e.Timestamp);
-            StartTouchInertia();
-        }
 
         if (_touchSelectionId == e.TouchDevice.Id && _isTouchSelecting)
         {
@@ -1014,71 +1056,16 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
             _touchSelectionId = null;
             _isTouchSelecting = false;
             _isTouchSelectionArmed = false;
-            _isTouchPanning = false;
         }
+
+        if (_activeTouchIds.Count == 0 && !_isTouchPanning && !_isTouchInertiaActive)
+            UpdateActivePageRender();
     }
 
     private void Renderer_PreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         if (_activeTouchIds.Count == 0)
             ClearTouchSelection();
-    }
-
-    private void PanWithTouch(Point current, int timestamp)
-    {
-        AttachScrollHandlers();
-        if (GetPrimaryScrollViewer() is { } scrollViewer)
-        {
-            var delta = current - _touchPanLastPoint;
-            scrollViewer.ScrollToHorizontalOffset(scrollViewer.HorizontalOffset - delta.X);
-            scrollViewer.ScrollToVerticalOffset(scrollViewer.VerticalOffset - delta.Y);
-
-            var elapsedMilliseconds = Math.Max(1, timestamp - _touchPanLastTimestamp);
-            var sampleVelocity = new Vector(
-                -delta.X / elapsedMilliseconds,
-                -delta.Y / elapsedMilliseconds);
-            _touchPanVelocity = _touchPanVelocity * 0.65 + sampleVelocity * 0.35;
-        }
-
-        _touchPanLastPoint = current;
-        _touchPanLastTimestamp = timestamp;
-    }
-
-    private void StartTouchInertia()
-    {
-        if (_touchPanVelocity.Length < 0.035)
-        {
-            _touchPanVelocity = default;
-            return;
-        }
-
-        _touchInertiaLastTick = DateTime.UtcNow;
-        _touchInertiaTimer.Start();
-    }
-
-    private void TouchInertiaTimer_Tick(object? sender, EventArgs e)
-    {
-        var now = DateTime.UtcNow;
-        var elapsedSeconds = Math.Clamp((now - _touchInertiaLastTick).TotalSeconds, 0.001, 0.05);
-        _touchInertiaLastTick = now;
-        if (GetPrimaryScrollViewer() is not { } scrollViewer)
-        {
-            _touchInertiaTimer.Stop();
-            _touchPanVelocity = default;
-            return;
-        }
-
-        scrollViewer.ScrollToHorizontalOffset(
-            scrollViewer.HorizontalOffset + _touchPanVelocity.X * elapsedSeconds * 1000);
-        scrollViewer.ScrollToVerticalOffset(
-            scrollViewer.VerticalOffset + _touchPanVelocity.Y * elapsedSeconds * 1000);
-
-        _touchPanVelocity *= Math.Exp(-elapsedSeconds / 0.28);
-        if (_touchPanVelocity.Length < 0.035)
-        {
-            _touchInertiaTimer.Stop();
-            _touchPanVelocity = default;
-        }
     }
 
     private void TouchLongPressTimer_Tick(object? sender, EventArgs e)
