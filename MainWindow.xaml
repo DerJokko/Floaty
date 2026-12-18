@@ -274,7 +274,8 @@
                         <Separator />
                         <MenuItem Header="{DynamicResource Menu_Exit}" Click="Close_Click" />
                     </MenuItem>
-                    <MenuItem Header="{DynamicResource Menu_View}"
+                    <MenuItem x:Name="ViewMenuItem"
+                              Header="{DynamicResource Menu_View}"
                               shell:WindowChrome.IsHitTestVisibleInChrome="True"
                               SubmenuOpened="SettingsMenu_SubmenuOpened">
                         <MenuItem Header="{DynamicResource Menu_CopyVisible}" InputGestureText="Ctrl+Shift+C" Click="CopyVisible_Click" />
@@ -292,19 +293,6 @@
                                   Header="{DynamicResource Menu_CompactMode}"
                                   IsCheckable="True"
                                   Tag="CompactMode"
-                                  Click="SettingMenuItem_Click" />
-                        <Separator />
-                        <MenuItem Header="{DynamicResource Menu_RememberPdfPages}"
-                                  IsCheckable="True"
-                                  Tag="RememberPdfPages"
-                                  Click="SettingMenuItem_Click" />
-                        <MenuItem Header="{DynamicResource Menu_TouchResizeBorder}"
-                                  IsCheckable="True"
-                                  Tag="TouchResizeBorder"
-                                  Click="SettingMenuItem_Click" />
-                        <MenuItem Header="{DynamicResource Menu_ShowMoveHandles}"
-                                  IsCheckable="True"
-                                  Tag="ShowCornerMoveHandles"
                                   Click="SettingMenuItem_Click" />
                     </MenuItem>
                 </Menu>
@@ -544,19 +532,6 @@
                                         <MenuItem Header="{DynamicResource Menu_CompactMode}"
                                                   IsCheckable="True"
                                                   Tag="CompactMode"
-                                                  Click="SettingMenuItem_Click" />
-                                        <Separator />
-                                        <MenuItem Header="{DynamicResource Menu_RememberPdfPages}"
-                                                  IsCheckable="True"
-                                                  Tag="RememberPdfPages"
-                                                  Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="{DynamicResource Menu_TouchResizeBorder}"
-                                                  IsCheckable="True"
-                                                  Tag="TouchResizeBorder"
-                                                  Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="{DynamicResource Menu_ShowMoveHandles}"
-                                                  IsCheckable="True"
-                                                  Tag="ShowCornerMoveHandles"
                                                   Click="SettingMenuItem_Click" />
                                         <Separator />
                                         <MenuItem Header="{DynamicResource Menu_AllSettings}"

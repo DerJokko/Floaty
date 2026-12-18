@@ -54,6 +54,7 @@ public sealed class MainWindowTests
                     var titleBar = window.FindName("TitleBar") as System.Windows.FrameworkElement;
                     var compactToolbar = window.FindName("CompactToolbar") as System.Windows.FrameworkElement;
                     var compactModeMenuItem = window.FindName("CompactModeMenuItem") as System.Windows.Controls.MenuItem;
+                    var viewMenuItem = window.FindName("ViewMenuItem") as System.Windows.Controls.MenuItem;
                     var compactMenuButton = window.FindName("CompactMenuButton") as System.Windows.Controls.Button;
                     var compactMenuGearIcon = window.FindName("CompactMenuGearIcon") as System.Windows.Controls.TextBlock;
                     var compactFloatingToolbarsToggle = window.FindName("CompactFloatingToolbarsToggle") as System.Windows.Controls.Primitives.ToggleButton;
@@ -67,6 +68,7 @@ public sealed class MainWindowTests
                         || titleBar is null
                         || compactToolbar is null
                         || compactModeMenuItem is null
+                        || viewMenuItem is null
                         || compactMenuButton is null
                         || compactMenuGearIcon is null
                         || compactFloatingToolbarsToggle is null
@@ -83,6 +85,20 @@ public sealed class MainWindowTests
                     window.UpdateLayout();
                     if (floatingToolbarsToggle?.IsChecked != true)
                         throw new InvalidOperationException("Floating toolbars should be visible by default.");
+                    var advancedSettingTags = new[]
+                    {
+                        "RememberPdfPages",
+                        "TouchResizeBorder",
+                        "ShowCornerMoveHandles"
+                    };
+                    if (viewMenuItem.Items.OfType<System.Windows.Controls.MenuItem>()
+                            .Any(item => item.Tag is string tag && advancedSettingTags.Contains(tag))
+                        || compactMenuButton.ContextMenu?.Items
+                            .OfType<System.Windows.Controls.MenuItem>()
+                            .Any(item => item.Tag is string tag && advancedSettingTags.Contains(tag)) == true)
+                    {
+                        throw new InvalidOperationException("Advanced settings should not appear in the dropdown menus.");
+                    }
 
                     LocalizationService.SetLanguage("en");
                     if (!string.Equals(compactModeMenuItem.Header as string, "Use compact mode", StringComparison.Ordinal))
@@ -92,6 +108,12 @@ public sealed class MainWindowTests
                     var settingsWindow = new Floaty.Views.SettingsWindow(viewModel.Settings) { Owner = window };
                     settingsWindow.Show();
                     settingsWindow.UpdateLayout();
+                    if (settingsWindow.FindName("RememberPdfPagesCheckBox") is null
+                        || settingsWindow.FindName("TouchResizeBorderCheckBox") is null
+                        || settingsWindow.FindName("ShowCornerMoveHandlesCheckBox") is null)
+                    {
+                        throw new InvalidOperationException("Advanced settings are missing from the all-settings dialog.");
+                    }
                     var languageComboBox = settingsWindow.FindName("LanguageComboBox") as System.Windows.Controls.ComboBox;
                     if (languageComboBox is null)
                         throw new InvalidOperationException("The language selector was not found.");

@@ -302,19 +302,8 @@ public partial class MainWindow : Window
             case "DarkMode":
                 _viewModel.DarkMode = isChecked;
                 break;
-            case "RememberPdfPages":
-                _viewModel.SetRememberPdfPages(isChecked);
-                break;
             case "ReopenLastFiles":
                 _viewModel.Settings.ReopenLastFiles = isChecked;
-                break;
-            case "TouchResizeBorder":
-                _viewModel.Settings.TouchResizeBorder = isChecked;
-                ApplyResizeBorder(isChecked);
-                break;
-            case "ShowCornerMoveHandles":
-                _viewModel.Settings.ShowCornerMoveHandles = isChecked;
-                SetCornerMoveHandlesVisibility(isChecked);
                 break;
             default:
                 throw new InvalidOperationException($"Unbekannte Einstellung im Menü: {settingName}");

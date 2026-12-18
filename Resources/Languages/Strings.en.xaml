@@ -31,9 +31,6 @@
     <sys:String x:Key="Menu_AlwaysOnTop">Always on top</sys:String>
     <sys:String x:Key="Menu_DarkMode">Use dark mode</sys:String>
     <sys:String x:Key="Menu_CompactMode">Use compact mode</sys:String>
-    <sys:String x:Key="Menu_RememberPdfPages">Remember PDF reading position per file</sys:String>
-    <sys:String x:Key="Menu_TouchResizeBorder">Use a touch-friendly resize border</sys:String>
-    <sys:String x:Key="Menu_ShowMoveHandles">Show additional drag handles at the bottom corners</sys:String>
     <sys:String x:Key="Main_DropFilesPrompt">Drop files here or press Ctrl+O to open</sys:String>
     <sys:String x:Key="Settings_Title">All settings</sys:String>
     <sys:String x:Key="Settings_Window">Window</sys:String>
