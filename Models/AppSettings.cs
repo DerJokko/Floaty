@@ -13,6 +13,9 @@ public sealed class AppSettings
     public bool RememberPdfPages { get; set; }
     public bool TouchResizeBorder { get; set; }
     public bool ShowCornerMoveHandles { get; set; }
+    public bool CheckForUpdates { get; set; } = true;
+    public string? SkippedUpdateTag { get; set; }
+    public DateTime? UpdateSnoozedOn { get; set; }
     public string Language { get; set; } = "de";
     public string ZoomMode { get; set; } = "Fit";
     public List<string> LastFiles { get; set; } = [];

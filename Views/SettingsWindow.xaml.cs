@@ -12,6 +12,7 @@ public partial class SettingsWindow : Window
         DarkModeCheckBox.IsChecked = settings.DarkMode;
         CompactModeCheckBox.IsChecked = settings.CompactMode;
         ReopenLastFilesCheckBox.IsChecked = settings.ReopenLastFiles;
+        CheckForUpdatesCheckBox.IsChecked = settings.CheckForUpdates;
         RememberPdfPagesCheckBox.IsChecked = settings.RememberPdfPages;
         TouchResizeBorderCheckBox.IsChecked = settings.TouchResizeBorder;
         ShowCornerMoveHandlesCheckBox.IsChecked = settings.ShowCornerMoveHandles;
@@ -24,6 +25,7 @@ public partial class SettingsWindow : Window
     public bool DarkMode => DarkModeCheckBox.IsChecked == true;
     public bool CompactMode => CompactModeCheckBox.IsChecked == true;
     public bool ReopenLastFiles => ReopenLastFilesCheckBox.IsChecked == true;
+    public bool CheckForUpdates => CheckForUpdatesCheckBox.IsChecked == true;
     public bool RememberPdfPages => RememberPdfPagesCheckBox.IsChecked == true;
     public bool TouchResizeBorder => TouchResizeBorderCheckBox.IsChecked == true;
     public bool ShowCornerMoveHandles => ShowCornerMoveHandlesCheckBox.IsChecked == true;

@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -24,9 +25,11 @@ public partial class MainWindow : Window
 {
     private readonly SettingsService _settingsService;
     private readonly MainViewModel _viewModel;
+    private readonly GitHubReleaseService _gitHubReleaseService = new();
     private readonly DispatcherTimer _settingsSaveTimer;
     private Point _captureStart;
     private bool _isCapturing;
+    private bool _hasStartedUpdateCheck;
     private TouchDevice? _captureTouchDevice;
     private TouchDevice? _toolbarTouchDevice;
     private Point _toolbarTouchLastPoint;
@@ -142,6 +145,89 @@ public partial class MainWindow : Window
         ScheduleFloatingToolbarPositionUpdate();
         if (_viewModel.Settings.ReopenLastFiles && _viewModel.Settings.LastFiles.Count > 0)
             OpenFiles(_viewModel.Settings.LastFiles);
+
+        if (!_hasStartedUpdateCheck)
+        {
+            _hasStartedUpdateCheck = true;
+            _ = CheckForUpdatesAsync();
+        }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (!_viewModel.Settings.CheckForUpdates)
+            return;
+
+        GitHubRelease? release;
+        try
+        {
+            release = await _gitHubReleaseService.GetLatestReleaseAsync();
+        }
+        catch (Exception exception) when (
+            exception is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException)
+        {
+            Trace.TraceWarning("GitHub update check failed: {0}", exception);
+            return;
+        }
+
+        if (release is null)
+            return;
+
+        if (!_viewModel.Settings.CheckForUpdates
+            || !IsLoaded
+            || !IsVisible
+            || string.Equals(
+                _viewModel.Settings.SkippedUpdateTag,
+                release.TagName,
+                StringComparison.OrdinalIgnoreCase)
+            || _viewModel.Settings.UpdateSnoozedOn?.Date == DateTime.Today)
+        {
+            return;
+        }
+
+        var installedVersion = typeof(MainWindow).Assembly.GetName().Version;
+        if (installedVersion is null
+            || !GitHubReleaseService.IsNewerRelease(installedVersion, release.TagName))
+        {
+            return;
+        }
+
+        var dialog = new UpdateAvailableWindow(
+            installedVersion.ToString(3),
+            release.TagName)
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        switch (dialog.Action)
+        {
+            case UpdatePromptAction.Download:
+                OpenUpdateReleasePage(release.ReleasePage);
+                break;
+            case UpdatePromptAction.LaterToday:
+                _viewModel.Settings.UpdateSnoozedOn = DateTime.Today;
+                PersistRecentSettings();
+                break;
+            case UpdatePromptAction.SkipVersion:
+                _viewModel.Settings.SkippedUpdateTag = release.TagName;
+                _viewModel.Settings.UpdateSnoozedOn = null;
+                PersistRecentSettings();
+                break;
+        }
+    }
+
+    private void OpenUpdateReleasePage(Uri releasePage)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(releasePage.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
+        {
+            ShowActionError(LocalizationService.GetString("Error_OpenUpdatePage"), exception);
+        }
     }
 
     private void Toolbar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -699,6 +785,7 @@ public partial class MainWindow : Window
             return;
 
         _viewModel.Settings.ReopenLastFiles = dialog.ReopenLastFiles;
+        _viewModel.Settings.CheckForUpdates = dialog.CheckForUpdates;
         _viewModel.SetRememberPdfPages(dialog.RememberPdfPages);
         _viewModel.Settings.TouchResizeBorder = dialog.TouchResizeBorder;
         _viewModel.Settings.ShowCornerMoveHandles = dialog.ShowCornerMoveHandles;

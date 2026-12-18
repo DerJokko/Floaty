@@ -32,7 +32,12 @@ public sealed class MainWindowTests
                 try
                 {
                     window = new MainWindow(
-                        new AppSettings { AlwaysOnTop = false, TouchResizeBorder = true },
+                        new AppSettings
+                        {
+                            AlwaysOnTop = false,
+                            TouchResizeBorder = true,
+                            CheckForUpdates = false
+                        },
                         new SettingsService(Path.Combine(settingsDirectory, "settings.json")));
                     var binding = BindingOperations.GetBindingExpression(window, Window.TopmostProperty);
                     if (binding is null || window.DataContext is not MainViewModel viewModel)
@@ -110,9 +115,16 @@ public sealed class MainWindowTests
                     settingsWindow.UpdateLayout();
                     if (settingsWindow.FindName("RememberPdfPagesCheckBox") is null
                         || settingsWindow.FindName("TouchResizeBorderCheckBox") is null
-                        || settingsWindow.FindName("ShowCornerMoveHandlesCheckBox") is null)
+                        || settingsWindow.FindName("ShowCornerMoveHandlesCheckBox") is null
+                        || settingsWindow.FindName("CheckForUpdatesCheckBox") is null)
                     {
                         throw new InvalidOperationException("Advanced settings are missing from the all-settings dialog.");
+                    }
+                    if (settingsWindow.FindName("CheckForUpdatesCheckBox")
+                            is not System.Windows.Controls.CheckBox updateChecks
+                        || updateChecks.IsChecked != false)
+                    {
+                        throw new InvalidOperationException("The update-check setting was not loaded into the dialog.");
                     }
                     var languageComboBox = settingsWindow.FindName("LanguageComboBox") as System.Windows.Controls.ComboBox;
                     if (languageComboBox is null)

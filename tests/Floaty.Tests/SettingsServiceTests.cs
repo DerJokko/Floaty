@@ -28,6 +28,27 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
+    public void LoadDefaultsUpdateChecksToEnabledForExistingSettingsFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"FloatyUpdateSettingsMigration-{Guid.NewGuid():N}");
+        var path = Path.Combine(root, "settings.json");
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(path, """{"LastFiles":[]}""");
+
+            var loaded = new SettingsService(path).Load();
+
+            Assert.True(loaded.CheckForUpdates);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void SaveAndLoadRetainsWindowAndStartupSettings()
     {
         var root = Path.Combine(Path.GetTempPath(), $"FloatySettingsTests-{Guid.NewGuid():N}");
@@ -48,6 +69,9 @@ public sealed class SettingsServiceTests
                 RememberPdfPages = true,
                 TouchResizeBorder = true,
                 ShowCornerMoveHandles = true,
+                CheckForUpdates = false,
+                SkippedUpdateTag = "v1.3.0",
+                UpdateSnoozedOn = new DateTime(2026, 12, 18),
                 LastFiles = ["first.png", "second.pdf"],
                 RecentFiles = ["C:\\docs\\first.pdf", "C:\\docs\\second.png"],
                 PdfPagePositions = new Dictionary<string, int>
@@ -78,6 +102,9 @@ public sealed class SettingsServiceTests
             Assert.Equal(settings.RememberPdfPages, loaded.RememberPdfPages);
             Assert.Equal(settings.TouchResizeBorder, loaded.TouchResizeBorder);
             Assert.Equal(settings.ShowCornerMoveHandles, loaded.ShowCornerMoveHandles);
+            Assert.Equal(settings.CheckForUpdates, loaded.CheckForUpdates);
+            Assert.Equal(settings.SkippedUpdateTag, loaded.SkippedUpdateTag);
+            Assert.Equal(settings.UpdateSnoozedOn, loaded.UpdateSnoozedOn);
             Assert.Equal(settings.LastFiles, loaded.LastFiles);
             Assert.Equal(settings.RecentFiles, loaded.RecentFiles);
             Assert.Equal(settings.PdfPagePositions, loaded.PdfPagePositions);

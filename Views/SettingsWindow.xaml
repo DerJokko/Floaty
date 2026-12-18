@@ -372,10 +372,16 @@
                         <GroupBox Header="{DynamicResource Settings_Startup}"
                                   Style="{StaticResource SettingsGroupBoxStyle}"
                                   Margin="0,0,0,10">
-                            <CheckBox x:Name="ReopenLastFilesCheckBox"
-                                      Content="{DynamicResource Settings_ReopenLastFiles}"
-                                      Style="{StaticResource SettingsCheckBoxStyle}"
-                                      Margin="0,2,0,2" />
+                            <StackPanel>
+                                <CheckBox x:Name="ReopenLastFilesCheckBox"
+                                          Content="{DynamicResource Settings_ReopenLastFiles}"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Margin="0,2,0,8" />
+                                <CheckBox x:Name="CheckForUpdatesCheckBox"
+                                          Content="{DynamicResource Settings_CheckForUpdates}"
+                                          Style="{StaticResource SettingsCheckBoxStyle}"
+                                          Margin="0,2,0,2" />
+                            </StackPanel>
                         </GroupBox>
                         <GroupBox Header="{DynamicResource Settings_Pdf}"
                                   Style="{StaticResource SettingsGroupBoxStyle}"
