@@ -60,7 +60,6 @@
     <sys:String x:Key="Tooltip_NextPage">Next page</sys:String>
     <sys:String x:Key="Tooltip_ZoomOut">Zoom out</sys:String>
     <sys:String x:Key="Tooltip_ZoomIn">Zoom in</sys:String>
-    <sys:String x:Key="Label_Fit">Fit</sys:String>
     <sys:String x:Key="Tooltip_FitPdf">Fit PDF page to window width</sys:String>
     <sys:String x:Key="Tooltip_CopyPdfText">Copy selected PDF text</sys:String>
     <sys:String x:Key="Tooltip_CaptureArea">Capture area</sys:String>

@@ -442,7 +442,8 @@
                   VerticalAlignment="Top"
                   Visibility="Collapsed">
                 <DockPanel LastChildFill="False">
-                    <Border DockPanel.Dock="Left"
+                    <Border x:Name="CompactLeftMenu"
+                            DockPanel.Dock="Left"
                             Background="{DynamicResource FloatingToolbarBackground}"
                             BorderBrush="{DynamicResource SurfaceBorderBrush}"
                             BorderThickness="1"
@@ -569,7 +570,8 @@
                             </Button>
                         </StackPanel>
                     </Border>
-                    <Border DockPanel.Dock="Right"
+                    <Border x:Name="CompactRightMenu"
+                            DockPanel.Dock="Right"
                             Background="{DynamicResource FloatingToolbarBackground}"
                             BorderBrush="{DynamicResource SurfaceBorderBrush}"
                             BorderThickness="1"
@@ -661,20 +663,6 @@
                                     </Grid>
                                 </Viewbox>
                             </ToggleButton>
-                            <Button Content="—"
-                                    Width="28"
-                                    Height="28"
-                                    Padding="0"
-                                    Margin="1"
-                                    Click="Minimize_Click"
-                                    ToolTip="{DynamicResource Toolbar_Minimize}" />
-                            <Button Content="□"
-                                    Width="28"
-                                    Height="28"
-                                    Padding="0"
-                                    Margin="1"
-                                    Click="Maximize_Click"
-                                    ToolTip="{DynamicResource Toolbar_MaximizeRestore}" />
                             <Button Content="×"
                                     Width="28"
                                     Height="28"

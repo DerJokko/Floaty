@@ -76,6 +76,8 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     {
         InitializeComponent();
         DataContextChanged += Viewer_DataContextChanged;
+        SizeChanged += (_, _) => FloatingToolbarLayout.Update(FloatingToolbar);
+        FloatingToolbar.SizeChanged += (_, _) => FloatingToolbarLayout.Update(FloatingToolbar);
         _wheelZoomTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
             Interval = TimeSpan.FromMilliseconds(220)
@@ -169,6 +171,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private async void Viewer_Loaded(object sender, RoutedEventArgs e)
     {
+        FloatingToolbarLayout.Update(FloatingToolbar);
         AttachScrollHandlers();
         await LoadDocumentAsync();
     }
@@ -176,7 +179,10 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private async void Viewer_DataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (IsLoaded)
+        {
+            FloatingToolbarLayout.Update(FloatingToolbar);
             await LoadDocumentAsync();
+        }
     }
 
     private async Task LoadDocumentAsync()

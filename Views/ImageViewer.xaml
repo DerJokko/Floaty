@@ -32,7 +32,8 @@
                 </Image.RenderTransform>
             </Image>
         </Canvas>
-        <Border Panel.ZIndex="1"
+        <Border x:Name="FloatingToolbar"
+                Panel.ZIndex="1"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Margin="8"
@@ -53,7 +54,16 @@
                 </Style>
             </Border.Style>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="{DynamicResource Label_Fit}" Click="Fit_Click" ToolTip="{DynamicResource Tooltip_FitImage}" Padding="7,3" />
+                <Button x:Name="FitButton" Click="Fit_Click" ToolTip="{DynamicResource Tooltip_FitImage}" Padding="7,3">
+                    <Viewbox Width="16" Height="16">
+                        <Path Data="M2,6 V2 H6 M10,2 H14 V6 M14,10 V14 H10 M6,14 H2 V10 M4.5,4.5 L7,7 M11.5,4.5 L9,7 M4.5,11.5 L7,9 M11.5,11.5 L9,9"
+                              Stroke="{DynamicResource ForegroundBrush}"
+                              StrokeThickness="1.4"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" />
+                    </Viewbox>
+                </Button>
                 <Button Content="100%" Click="ActualSize_Click" ToolTip="{DynamicResource Tooltip_OriginalSize}" Padding="7,3" />
                 <TextBlock x:Name="ZoomLabel"
                            Text="100%"

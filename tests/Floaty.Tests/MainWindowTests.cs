@@ -60,6 +60,8 @@ public sealed class MainWindowTests
                     var compactAlwaysOnTopToggle = window.FindName("CompactAlwaysOnTopToggle") as System.Windows.Controls.Primitives.ToggleButton;
                     var compactAlwaysOnTopIndicator = window.FindName("CompactAlwaysOnTopIndicator") as System.Windows.Shapes.Ellipse;
                     var compactToolbarsHiddenIndicator = window.FindName("CompactToolbarsHiddenIndicator") as System.Windows.Shapes.Path;
+                    var compactLeftMenu = window.FindName("CompactLeftMenu") as System.Windows.Controls.Border;
+                    var compactRightMenu = window.FindName("CompactRightMenu") as System.Windows.Controls.Border;
                     binding.UpdateTarget();
                     if (window.Topmost
                         || titleBar is null
@@ -70,7 +72,9 @@ public sealed class MainWindowTests
                         || compactFloatingToolbarsToggle is null
                         || compactAlwaysOnTopToggle is null
                         || compactAlwaysOnTopIndicator is null
-                        || compactToolbarsHiddenIndicator is null)
+                        || compactToolbarsHiddenIndicator is null
+                        || compactLeftMenu is null
+                        || compactRightMenu is null)
                     {
                         throw new InvalidOperationException("Topmost should follow its initial false setting.");
                     }
@@ -91,6 +95,30 @@ public sealed class MainWindowTests
                     var languageComboBox = settingsWindow.FindName("LanguageComboBox") as System.Windows.Controls.ComboBox;
                     if (languageComboBox is null)
                         throw new InvalidOperationException("The language selector was not found.");
+                    if (languageComboBox.Template.FindName("ComboBoxSurface", languageComboBox)
+                            is not System.Windows.Controls.Border comboBoxSurface
+                        || comboBoxSurface.Background is not System.Windows.Media.SolidColorBrush comboBoxBackground
+                        || comboBoxBackground.Color
+                            != ((System.Windows.Media.SolidColorBrush)application.Resources["ControlBackground"]).Color)
+                    {
+                        throw new InvalidOperationException("The language selector does not use the themed dark surface.");
+                    }
+                    languageComboBox.IsDropDownOpen = true;
+                    settingsWindow.UpdateLayout();
+                    if (languageComboBox.Template.FindName("PART_Popup", languageComboBox)
+                            is not System.Windows.Controls.Primitives.Popup languagePopup
+                        || languagePopup.Child is not System.Windows.Controls.Border dropdownSurface
+                        || Math.Abs(dropdownSurface.ActualWidth - languageComboBox.ActualWidth) > 1
+                        || languageComboBox.Items[1] is not System.Windows.Controls.ComboBoxItem englishItem
+                        || englishItem.Template.FindName("ItemSurface", englishItem)
+                            is not System.Windows.Controls.Border englishSurface
+                        || englishSurface.Background is not System.Windows.Media.SolidColorBrush englishBackground
+                        || englishBackground.Color
+                            != ((System.Windows.Media.SolidColorBrush)application.Resources["PanelBackground"]).Color)
+                    {
+                        throw new InvalidOperationException("The language dropdown items do not use the themed popup surface.");
+                    }
+                    languageComboBox.IsDropDownOpen = false;
                     languageComboBox.SelectedValue = "en";
                     if (settingsWindow.SelectedLanguage != "en")
                         throw new InvalidOperationException("The language selector did not retain the selected language.");
@@ -116,6 +144,20 @@ public sealed class MainWindowTests
                     {
                         throw new InvalidOperationException("Compact mode did not replace the regular title bar.");
                     }
+
+                    if (window.MinWidth < compactLeftMenu.ActualWidth + compactRightMenu.ActualWidth + 24)
+                        throw new InvalidOperationException("The minimum window width is too small for the compact menu blocks.");
+
+                    window.Width = window.MinWidth;
+                    window.UpdateLayout();
+                    var leftMenuBounds = compactLeftMenu.TransformToAncestor(window)
+                        .TransformBounds(new Rect(compactLeftMenu.RenderSize));
+                    var rightMenuBounds = compactRightMenu.TransformToAncestor(window)
+                        .TransformBounds(new Rect(compactRightMenu.RenderSize));
+                    if (leftMenuBounds.Right > rightMenuBounds.Left)
+                        throw new InvalidOperationException("The compact menu blocks overlap at minimum window width.");
+                    window.Width = 720;
+                    window.UpdateLayout();
 
                     compactMenuButton.RaiseEvent(new RoutedEventArgs(
                         System.Windows.Controls.Primitives.ButtonBase.ClickEvent,

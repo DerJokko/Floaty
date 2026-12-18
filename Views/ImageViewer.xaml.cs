@@ -17,6 +17,8 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
     public ImageViewer()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => FloatingToolbarLayout.Update(FloatingToolbar);
+        FloatingToolbar.SizeChanged += (_, _) => FloatingToolbarLayout.Update(FloatingToolbar);
     }
 
     public BitmapSource? CreateCrop(Rect selection, FrameworkElement coordinateRoot)
@@ -80,6 +82,7 @@ public partial class ImageViewer : UserControl, IRegionCropProvider
 
     private void ImageViewer_Loaded(object sender, RoutedEventArgs e)
     {
+        FloatingToolbarLayout.Update(FloatingToolbar);
         SetZoom(_zoom);
         CenterImage();
     }

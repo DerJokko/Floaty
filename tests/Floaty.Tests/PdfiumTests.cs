@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Floaty.Models;
 using Floaty.Services;
 using Floaty.Views;
 using Floaty.ViewModels;
@@ -20,6 +21,90 @@ namespace Floaty.Tests;
 [Collection("WPF UI")]
 public sealed class PdfiumTests
 {
+    [Fact]
+    public void FloatingToolbarsMoveBelowCompactWindowControls()
+    {
+        Exception? layoutError = null;
+        var thread = new Thread(() =>
+        {
+            Window? window = null;
+            try
+            {
+                var viewModel = new MainViewModel(new AppSettings { CompactMode = true });
+                var pdfViewer = new PdfViewer();
+                var imageViewer = new ImageViewer();
+                var host = new Grid();
+                var leftMenu = new Border
+                {
+                    Width = 100,
+                    Height = 38,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Background = Brushes.Transparent
+                };
+                var rightMenu = new Border
+                {
+                    Width = 100,
+                    Height = 38,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Background = Brushes.Transparent
+                };
+                host.Children.Add(leftMenu);
+                host.Children.Add(rightMenu);
+                host.Children.Add(pdfViewer);
+                host.Children.Add(imageViewer);
+                window = new Window
+                {
+                    Width = 350,
+                    Height = 260,
+                    DataContext = viewModel,
+                    Content = host
+                };
+                NameScope.SetNameScope(window, new NameScope());
+                window.RegisterName("CompactLeftMenu", leftMenu);
+                window.RegisterName("CompactRightMenu", rightMenu);
+                window.Show();
+                window.UpdateLayout();
+
+                var pdfToolbar = pdfViewer.FindName("FloatingToolbar") as Border
+                    ?? throw new InvalidOperationException("The PDF floating toolbar was not found.");
+                var imageToolbar = imageViewer.FindName("FloatingToolbar") as Border
+                    ?? throw new InvalidOperationException("The image floating toolbar was not found.");
+                var imageFitButton = imageViewer.FindName("FitButton") as Button
+                    ?? throw new InvalidOperationException("The image fit button was not found.");
+                if (imageFitButton.Content is not Viewbox)
+                    throw new InvalidOperationException("The image fit button should display an icon instead of text.");
+                var compactMargin = new Thickness(8, 50, 8, 8);
+                if (pdfToolbar.Margin != compactMargin || imageToolbar.Margin != compactMargin)
+                    throw new InvalidOperationException("Floating toolbars did not move below the overlapping compact controls.");
+
+                window.Width = 900;
+                window.UpdateLayout();
+                if (pdfToolbar.Margin != new Thickness(8) || imageToolbar.Margin != new Thickness(8))
+                    throw new InvalidOperationException("Floating toolbars did not return to the top when there was enough room.");
+
+                viewModel.CompactMode = false;
+                window.UpdateLayout();
+                if (pdfToolbar.Margin != new Thickness(8) || imageToolbar.Margin != new Thickness(8))
+                    throw new InvalidOperationException("Floating toolbars should stay at the top outside compact mode.");
+            }
+            catch (Exception exception)
+            {
+                layoutError = exception;
+            }
+            finally
+            {
+                window?.Close();
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(layoutError);
+    }
+
     [Fact]
     public void PdfVerticalScrollBarStaysAtRightAndCanvasEndsBeforeIt()
     {
@@ -144,6 +229,8 @@ public sealed class PdfiumTests
                     ?? throw new InvalidOperationException("The PDF viewer has no content presenter.");
                 var fitButton = viewer.FindName("FitButton") as Button
                     ?? throw new InvalidOperationException("The PDF fit button was not found.");
+                if (fitButton.Content is not Viewbox)
+                    throw new InvalidOperationException("The PDF fit button should display an icon instead of text.");
                 fitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, fitButton));
                 window.UpdateLayout();
 

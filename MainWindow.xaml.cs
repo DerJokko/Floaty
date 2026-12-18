@@ -47,7 +47,11 @@ public partial class MainWindow : Window
         _settingsSaveTimer.Tick += (_, _) => PersistRecentSettings();
         _settingsSaveTimer.Start();
         TabsList.ItemContainerGenerator.StatusChanged += (_, _) => UpdateTabLayout();
-        SizeChanged += (_, _) => UpdateTabLayout();
+        SizeChanged += (_, _) =>
+        {
+            UpdateTabLayout();
+            ScheduleFloatingToolbarPositionUpdate();
+        };
         DataContext = _viewModel;
         _viewModel.PropertyChanged += (_, e) =>
         {
@@ -55,6 +59,8 @@ public partial class MainWindow : Window
                 ((App)Application.Current).ApplyTheme(_viewModel.DarkMode);
             else if (e.PropertyName == nameof(MainViewModel.CompactMode))
                 ApplyCompactMode(_viewModel.CompactMode);
+            else if (e.PropertyName == nameof(MainViewModel.SelectedTab))
+                ScheduleFloatingToolbarPositionUpdate();
         };
         _viewModel.ErrorOccurred += message => Dispatcher.BeginInvoke(() =>
             MessageBox.Show(this, message, "Floaty", MessageBoxButton.OK, MessageBoxImage.Warning));
@@ -133,6 +139,7 @@ public partial class MainWindow : Window
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
         UpdateTabLayout();
+        ScheduleFloatingToolbarPositionUpdate();
         if (_viewModel.Settings.ReopenLastFiles && _viewModel.Settings.LastFiles.Count > 0)
             OpenFiles(_viewModel.Settings.LastFiles);
     }
@@ -744,6 +751,23 @@ public partial class MainWindow : Window
         var chrome = WindowChrome.GetWindowChrome(this);
         if (chrome is not null)
             chrome.CaptionHeight = compactMode ? 0 : 42;
+
+        ScheduleFloatingToolbarPositionUpdate();
+    }
+
+    private void ScheduleFloatingToolbarPositionUpdate()
+    {
+        if (!IsLoaded)
+            return;
+
+        Dispatcher.BeginInvoke(
+            DispatcherPriority.Loaded,
+            new Action(() =>
+            {
+                var toolbar = FindVisualChildByName<FrameworkElement>(ViewerContent, "FloatingToolbar");
+                if (toolbar is not null)
+                    FloatingToolbarLayout.Update(toolbar);
+            }));
     }
 
     private void SetCornerMoveHandlesVisibility(bool show)
@@ -797,6 +821,22 @@ public partial class MainWindow : Window
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
         {
             var result = FindVisualChild<T>(VisualTreeHelper.GetChild(root, index));
+            if (result is not null)
+                return result;
+        }
+
+        return null;
+    }
+
+    private static T? FindVisualChildByName<T>(DependencyObject root, string name)
+        where T : FrameworkElement
+    {
+        if (root is T match && string.Equals(match.Name, name, StringComparison.Ordinal))
+            return match;
+
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(root); index++)
+        {
+            var result = FindVisualChildByName<T>(VisualTreeHelper.GetChild(root, index), name);
             if (result is not null)
                 return result;
         }
