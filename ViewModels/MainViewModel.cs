@@ -11,6 +11,7 @@ public sealed class MainViewModel : ViewModelBase
     private ViewerTabViewModel? _selectedTab;
     private bool _alwaysOnTop;
     private bool _darkMode;
+    private bool _compactMode;
     private bool _showFloatingToolbars = true;
 
     public MainViewModel(AppSettings settings)
@@ -18,6 +19,7 @@ public sealed class MainViewModel : ViewModelBase
         Settings = settings;
         _alwaysOnTop = settings.AlwaysOnTop;
         _darkMode = settings.DarkMode;
+        _compactMode = settings.CompactMode;
     }
 
     public ObservableCollection<ViewerTabViewModel> Tabs { get; } = [];
@@ -54,6 +56,16 @@ public sealed class MainViewModel : ViewModelBase
         {
             if (SetProperty(ref _darkMode, value))
                 Settings.DarkMode = value;
+        }
+    }
+
+    public bool CompactMode
+    {
+        get => _compactMode;
+        set
+        {
+            if (SetProperty(ref _compactMode, value))
+                Settings.CompactMode = value;
         }
     }
 

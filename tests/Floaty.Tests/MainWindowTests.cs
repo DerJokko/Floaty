@@ -50,14 +50,39 @@ public sealed class MainWindowTests
                     }
 
                     var floatingToolbarsToggle = window.FindName("FloatingToolbarsToggle") as System.Windows.Controls.Primitives.ToggleButton;
+                    var titleBar = window.FindName("TitleBar") as System.Windows.FrameworkElement;
+                    var compactToolbar = window.FindName("CompactToolbar") as System.Windows.FrameworkElement;
+                    var compactModeMenuItem = window.FindName("CompactModeMenuItem") as System.Windows.Controls.MenuItem;
+                    var compactMenuButton = window.FindName("CompactMenuButton") as System.Windows.Controls.Button;
+                    var compactMenuGearIcon = window.FindName("CompactMenuGearIcon") as System.Windows.Controls.TextBlock;
+                    var compactFloatingToolbarsToggle = window.FindName("CompactFloatingToolbarsToggle") as System.Windows.Controls.Primitives.ToggleButton;
+                    var compactAlwaysOnTopToggle = window.FindName("CompactAlwaysOnTopToggle") as System.Windows.Controls.Primitives.ToggleButton;
+                    var compactAlwaysOnTopIndicator = window.FindName("CompactAlwaysOnTopIndicator") as System.Windows.Shapes.Ellipse;
+                    var compactToolbarsHiddenIndicator = window.FindName("CompactToolbarsHiddenIndicator") as System.Windows.Shapes.Path;
                     binding.UpdateTarget();
-                    if (window.Topmost)
+                    if (window.Topmost
+                        || titleBar is null
+                        || compactToolbar is null
+                        || compactModeMenuItem is null
+                        || compactMenuButton is null
+                        || compactMenuGearIcon is null
+                        || compactFloatingToolbarsToggle is null
+                        || compactAlwaysOnTopToggle is null
+                        || compactAlwaysOnTopIndicator is null
+                        || compactToolbarsHiddenIndicator is null)
+                    {
                         throw new InvalidOperationException("Topmost should follow its initial false setting.");
+                    }
 
                     window.Show();
                     window.UpdateLayout();
                     if (floatingToolbarsToggle?.IsChecked != true)
                         throw new InvalidOperationException("Floating toolbars should be visible by default.");
+
+                    var settingsWindow = new Floaty.Views.SettingsWindow(viewModel.Settings) { Owner = window };
+                    settingsWindow.Show();
+                    settingsWindow.UpdateLayout();
+                    settingsWindow.Close();
 
                     floatingToolbarsToggle.IsChecked = false;
                     if (viewModel.ShowFloatingToolbars)
@@ -66,6 +91,61 @@ public sealed class MainWindowTests
                     viewModel.ShowFloatingToolbars = true;
                     if (floatingToolbarsToggle.IsChecked != true)
                         throw new InvalidOperationException("The toolbar toggle did not reflect the visible state.");
+
+                    compactModeMenuItem.IsChecked = true;
+                    compactModeMenuItem.RaiseEvent(new RoutedEventArgs(
+                        System.Windows.Controls.MenuItem.ClickEvent,
+                        compactModeMenuItem));
+                    window.UpdateLayout();
+                    if (titleBar.Visibility != Visibility.Collapsed
+                        || compactToolbar.Visibility != Visibility.Visible
+                        || System.Windows.Shell.WindowChrome.GetWindowChrome(window)?.CaptionHeight != 0
+                        || viewModel.Settings.CompactMode != true)
+                    {
+                        throw new InvalidOperationException("Compact mode did not replace the regular title bar.");
+                    }
+
+                    compactMenuButton.RaiseEvent(new RoutedEventArgs(
+                        System.Windows.Controls.Primitives.ButtonBase.ClickEvent,
+                        compactMenuButton));
+                    if (!compactMenuGearIcon.RenderTransform.HasAnimatedProperties
+                        || compactMenuButton.ContextMenu?.IsOpen != true)
+                    {
+                        throw new InvalidOperationException("The compact menu did not open with a rotating gear icon.");
+                    }
+                    compactMenuButton.ContextMenu.IsOpen = false;
+
+                    viewModel.AlwaysOnTop = true;
+                    viewModel.ShowFloatingToolbars = false;
+                    window.UpdateLayout();
+                    if (compactAlwaysOnTopToggle.IsChecked != true
+                        || compactAlwaysOnTopIndicator.VerticalAlignment != VerticalAlignment.Top
+                        || compactToolbarsHiddenIndicator.Visibility != Visibility.Visible)
+                    {
+                        throw new InvalidOperationException("Compact toolbar icons did not reflect the active settings.");
+                    }
+
+                    viewModel.AlwaysOnTop = false;
+                    viewModel.ShowFloatingToolbars = true;
+                    window.UpdateLayout();
+                    if (compactAlwaysOnTopToggle.IsChecked != false
+                        || compactAlwaysOnTopIndicator.VerticalAlignment != VerticalAlignment.Bottom
+                        || compactToolbarsHiddenIndicator.Visibility != Visibility.Collapsed)
+                    {
+                        throw new InvalidOperationException("Compact toolbar icons did not reset with the settings.");
+                    }
+
+                    compactModeMenuItem.IsChecked = false;
+                    compactModeMenuItem.RaiseEvent(new RoutedEventArgs(
+                        System.Windows.Controls.MenuItem.ClickEvent,
+                        compactModeMenuItem));
+                    window.UpdateLayout();
+                    if (titleBar.Visibility != Visibility.Visible
+                        || compactToolbar.Visibility != Visibility.Collapsed
+                        || System.Windows.Shell.WindowChrome.GetWindowChrome(window)?.CaptionHeight != 42)
+                    {
+                        throw new InvalidOperationException("The regular title bar was not restored when compact mode ended.");
+                    }
 
                     viewModel.AlwaysOnTop = true;
                     binding.UpdateTarget();

@@ -9,6 +9,8 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         AlwaysOnTopCheckBox.IsChecked = settings.AlwaysOnTop;
+        DarkModeCheckBox.IsChecked = settings.DarkMode;
+        CompactModeCheckBox.IsChecked = settings.CompactMode;
         ReopenLastFilesCheckBox.IsChecked = settings.ReopenLastFiles;
         RememberPdfPagesCheckBox.IsChecked = settings.RememberPdfPages;
         TouchResizeBorderCheckBox.IsChecked = settings.TouchResizeBorder;
@@ -16,6 +18,8 @@ public partial class SettingsWindow : Window
     }
 
     public bool AlwaysOnTop => AlwaysOnTopCheckBox.IsChecked == true;
+    public bool DarkMode => DarkModeCheckBox.IsChecked == true;
+    public bool CompactMode => CompactModeCheckBox.IsChecked == true;
     public bool ReopenLastFiles => ReopenLastFilesCheckBox.IsChecked == true;
     public bool RememberPdfPages => RememberPdfPagesCheckBox.IsChecked == true;
     public bool TouchResizeBorder => TouchResizeBorderCheckBox.IsChecked == true;

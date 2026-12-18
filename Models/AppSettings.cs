@@ -8,6 +8,7 @@ public sealed class AppSettings
     public double? WindowTop { get; set; }
     public bool AlwaysOnTop { get; set; } = true;
     public bool DarkMode { get; set; } = true;
+    public bool CompactMode { get; set; }
     public bool ReopenLastFiles { get; set; }
     public bool RememberPdfPages { get; set; }
     public bool TouchResizeBorder { get; set; }

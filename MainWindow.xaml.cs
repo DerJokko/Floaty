@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
@@ -52,6 +53,8 @@ public partial class MainWindow : Window
         {
             if (e.PropertyName == nameof(MainViewModel.DarkMode))
                 ((App)Application.Current).ApplyTheme(_viewModel.DarkMode);
+            else if (e.PropertyName == nameof(MainViewModel.CompactMode))
+                ApplyCompactMode(_viewModel.CompactMode);
         };
         _viewModel.ErrorOccurred += message => Dispatcher.BeginInvoke(() =>
             MessageBox.Show(this, message, "Floaty", MessageBoxButton.OK, MessageBoxImage.Warning));
@@ -59,6 +62,7 @@ public partial class MainWindow : Window
         Width = settings.WindowWidth;
         Height = settings.WindowHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ApplyCompactMode(settings.CompactMode);
         SetCornerMoveHandlesVisibility(settings.ShowCornerMoveHandles);
         if (settings.WindowLeft is { } savedLeft
             && settings.WindowTop is { } savedTop
@@ -224,9 +228,92 @@ public partial class MainWindow : Window
             menu.Items.Add(item);
         }
 
-        menu.PlacementTarget = TabsDropdownButton;
+        menu.PlacementTarget = sender as UIElement ?? TabsDropdownButton;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
+    }
+
+    private void CompactMenuButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu })
+            return;
+
+        ((RotateTransform)CompactMenuGearIcon.RenderTransform).BeginAnimation(
+            RotateTransform.AngleProperty,
+            new DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(420))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            });
+        SyncSettingsMenu(menu.Items.OfType<MenuItem>());
+        menu.PlacementTarget = sender as UIElement;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private void SettingsMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem menu)
+            SyncSettingsMenu(menu.Items.OfType<MenuItem>());
+    }
+
+    private void SyncSettingsMenu(IEnumerable<MenuItem> items)
+    {
+        foreach (var item in items)
+        {
+            if (item.Tag is string settingName)
+                item.IsChecked = GetSettingMenuValue(settingName);
+        }
+    }
+
+    private bool GetSettingMenuValue(string settingName) => settingName switch
+    {
+        "AlwaysOnTop" => _viewModel.AlwaysOnTop,
+        "CompactMode" => _viewModel.CompactMode,
+        "DarkMode" => _viewModel.DarkMode,
+        "RememberPdfPages" => _viewModel.Settings.RememberPdfPages,
+        "ReopenLastFiles" => _viewModel.Settings.ReopenLastFiles,
+        "TouchResizeBorder" => _viewModel.Settings.TouchResizeBorder,
+        "ShowCornerMoveHandles" => _viewModel.Settings.ShowCornerMoveHandles,
+        _ => throw new InvalidOperationException($"Unbekannte Einstellung im Menü: {settingName}")
+    };
+
+    private void SettingMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string settingName } item)
+            return;
+
+        var isChecked = item.IsChecked;
+        switch (settingName)
+        {
+            case "AlwaysOnTop":
+                _viewModel.AlwaysOnTop = isChecked;
+                break;
+            case "CompactMode":
+                _viewModel.CompactMode = isChecked;
+                break;
+            case "DarkMode":
+                _viewModel.DarkMode = isChecked;
+                break;
+            case "RememberPdfPages":
+                _viewModel.SetRememberPdfPages(isChecked);
+                break;
+            case "ReopenLastFiles":
+                _viewModel.Settings.ReopenLastFiles = isChecked;
+                break;
+            case "TouchResizeBorder":
+                _viewModel.Settings.TouchResizeBorder = isChecked;
+                ApplyResizeBorder(isChecked);
+                break;
+            case "ShowCornerMoveHandles":
+                _viewModel.Settings.ShowCornerMoveHandles = isChecked;
+                SetCornerMoveHandlesVisibility(isChecked);
+                break;
+            default:
+                throw new InvalidOperationException($"Unbekannte Einstellung im Menü: {settingName}");
+        }
+
+        PersistRecentSettings();
     }
 
     private void TabDropdownItem_Click(object sender, RoutedEventArgs e)
@@ -616,6 +703,8 @@ public partial class MainWindow : Window
         _viewModel.Settings.TouchResizeBorder = dialog.TouchResizeBorder;
         _viewModel.Settings.ShowCornerMoveHandles = dialog.ShowCornerMoveHandles;
         _viewModel.AlwaysOnTop = dialog.AlwaysOnTop;
+        _viewModel.DarkMode = dialog.DarkMode;
+        _viewModel.CompactMode = dialog.CompactMode;
         ApplyResizeBorder(dialog.TouchResizeBorder);
         SetCornerMoveHandlesVisibility(dialog.ShowCornerMoveHandles);
         try
@@ -628,22 +717,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SaveDarkMode_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is MenuItem { IsChecked: var isChecked })
-            _viewModel.DarkMode = isChecked;
-
-        try
-        {
-            _settingsService.Save(_viewModel.Settings);
-        }
-
-        catch (Exception exception)
-        {
-            ShowActionError("Der Dunkelmodus konnte nicht gespeichert werden.", exception);
-        }
-    }
-
     private void ApplyResizeBorder(bool touchFriendly)
     {
         var chrome = WindowChrome.GetWindowChrome(this);
@@ -652,6 +725,17 @@ public partial class MainWindow : Window
 
         WindowFrame.Padding = touchFriendly ? new Thickness(4) : new Thickness(0);
         WindowFrame.BorderThickness = touchFriendly ? new Thickness(2) : new Thickness(0);
+    }
+
+    private void ApplyCompactMode(bool compactMode)
+    {
+        TitleBar.Visibility = compactMode ? Visibility.Collapsed : Visibility.Visible;
+        TitleBarRow.Height = compactMode ? new GridLength(0) : new GridLength(42);
+        CompactToolbar.Visibility = compactMode ? Visibility.Visible : Visibility.Collapsed;
+
+        var chrome = WindowChrome.GetWindowChrome(this);
+        if (chrome is not null)
+            chrome.CaptionHeight = compactMode ? 0 : 42;
     }
 
     private void SetCornerMoveHandlesVisibility(bool show)
