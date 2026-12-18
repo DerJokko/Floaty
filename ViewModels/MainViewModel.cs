@@ -90,13 +90,23 @@ public sealed class MainViewModel : ViewModelBase
                         && Settings.PdfPagePositions.TryGetValue(fullPath, out var savedPageIndex)
                             ? savedPageIndex
                             : 0;
-                    var tab = new ViewerTabViewModel(path, kind, lastPdfPageIndex);
+                    var lastPdfScrollPosition = kind == DocumentKind.Pdf
+                        && Settings.RememberPdfPages
+                        && Settings.PdfScrollPositions.TryGetValue(fullPath, out var savedScrollPosition)
+                            ? savedScrollPosition
+                            : (double?)null;
+                    var tab = new ViewerTabViewModel(
+                        path,
+                        kind,
+                        lastPdfPageIndex,
+                        lastPdfScrollPosition);
                     tab.PropertyChanged += Tab_PropertyChanged;
                     if (kind == DocumentKind.Image)
                         tab.Image = await ImageService.LoadAsync(path);
 
                     Tabs.Add(tab);
                     SelectedTab = tab;
+                    RecordRecentFile(tab.Path);
                     SavePdfPagePosition(tab);
                 }
                 catch (Exception exception) when (exception is IOException
@@ -183,13 +193,15 @@ public sealed class MainViewModel : ViewModelBase
         else
         {
             Settings.PdfPagePositions.Clear();
+            Settings.PdfScrollPositions.Clear();
         }
     }
 
     private void Tab_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (sender is ViewerTabViewModel tab
-            && e.PropertyName == nameof(ViewerTabViewModel.LastPdfPageIndex))
+            && (e.PropertyName == nameof(ViewerTabViewModel.LastPdfPageIndex)
+                || e.PropertyName == nameof(ViewerTabViewModel.LastPdfScrollPosition)))
         {
             SavePdfPagePosition(tab);
         }
@@ -198,6 +210,19 @@ public sealed class MainViewModel : ViewModelBase
     private void SavePdfPagePosition(ViewerTabViewModel tab)
     {
         if (Settings.RememberPdfPages && tab.IsPdf)
+        {
             Settings.PdfPagePositions[tab.Path] = tab.LastPdfPageIndex;
+            if (tab.LastPdfScrollPosition is { } scrollPosition)
+                Settings.PdfScrollPositions[tab.Path] = scrollPosition;
+        }
+    }
+
+    private void RecordRecentFile(string path)
+    {
+        Settings.RecentFiles.RemoveAll(recentPath =>
+            string.Equals(recentPath, path, StringComparison.OrdinalIgnoreCase));
+        Settings.RecentFiles.Insert(0, path);
+        if (Settings.RecentFiles.Count > 10)
+            Settings.RecentFiles.RemoveRange(10, Settings.RecentFiles.Count - 10);
     }
 }

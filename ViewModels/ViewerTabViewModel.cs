@@ -7,12 +7,22 @@ public sealed class ViewerTabViewModel : ViewModelBase
 {
     private BitmapSource? _image;
     private int _lastPdfPageIndex;
+    private double? _lastPdfScrollPosition;
 
-    public ViewerTabViewModel(string path, DocumentKind kind, int lastPdfPageIndex = 0)
+    public ViewerTabViewModel(
+        string path,
+        DocumentKind kind,
+        int lastPdfPageIndex = 0,
+        double? lastPdfScrollPosition = null)
     {
         Path = System.IO.Path.GetFullPath(path);
         Kind = kind;
         _lastPdfPageIndex = Math.Max(0, lastPdfPageIndex);
+        _lastPdfScrollPosition = lastPdfScrollPosition is { } position
+            && double.IsFinite(position)
+            && position >= 0
+                ? position
+                : null;
         Title = System.IO.Path.GetFileName(path);
         FileTypeTitle = System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
         if (string.IsNullOrEmpty(FileTypeTitle))
@@ -33,6 +43,18 @@ public sealed class ViewerTabViewModel : ViewModelBase
         {
             if (value >= 0)
                 SetProperty(ref _lastPdfPageIndex, value);
+        }
+    }
+
+    public double? LastPdfScrollPosition
+    {
+        get => _lastPdfScrollPosition;
+        set
+        {
+            if (value is { } position && (!double.IsFinite(position) || position < 0))
+                return;
+
+            SetProperty(ref _lastPdfScrollPosition, value);
         }
     }
 

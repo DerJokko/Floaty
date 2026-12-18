@@ -21,7 +21,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 {
     private const double ZoomStep = 1.1;
     private const double PageHorizontalInset = 12;
-    private const int PreviewRenderDpi = 36;
+    private const int PreviewRenderDpi = 54;
     private const float BitmapDpi = 96;
     private static readonly DependencyPropertyDescriptor? PageImageSourceDescriptor =
         DependencyPropertyDescriptor.FromProperty(WpfImage.SourceProperty, typeof(WpfImage));
@@ -37,9 +37,11 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private readonly DispatcherTimer _touchInertiaTimer;
     private readonly DispatcherTimer _highResolutionRenderTimer;
     private readonly HashSet<WpfImage> _pageImages = [];
+    private readonly Dictionary<WpfImage, (int PageIndex, BitmapSource Preview, BitmapSource HighResolution)>
+        _highResolutionPages = [];
     private bool _fitToWidth;
     private int _currentPageIndex;
-    private int? _pendingPageRestoreIndex;
+    private double? _pendingPageRestorePosition;
     private double? _pendingWheelZoom;
     private ScrollViewer? _pendingWheelZoomScrollViewer;
     private Point _pendingWheelZoomAnchor;
@@ -59,11 +61,6 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private int _touchPanLastTimestamp;
     private Vector _touchPanVelocity;
     private DateTime _touchInertiaLastTick;
-    private WpfImage? _highResolutionPageImage;
-    private BitmapSource? _previewPageSource;
-    private BitmapSource? _highResolutionPageSource;
-    private int _pendingHighResolutionPageIndex = -1;
-    private int _trackedPageIndex = -1;
     private bool _isReplacingPageSource;
     private int _touchSelectionPageIndex = -1;
     private int _touchSelectionStartIndex = -1;
@@ -213,20 +210,19 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
                 return;
             }
 
-            _pendingPageRestoreIndex = tab.LastPdfPageIndex > 0
-                ? tab.LastPdfPageIndex
-                : null;
+            _pendingPageRestorePosition = tab.LastPdfScrollPosition ?? tab.LastPdfPageIndex;
             Renderer.Document = document;
             _loadedDocument = document;
             _loadedPath = tab.Path;
-            _currentPageIndex = 0;
+            _currentPageIndex = Math.Clamp(tab.LastPdfPageIndex, 0, document.PageCount - 1);
             _fitToWidth = true;
             AttachPageImageSourceHandlers();
             AttachScrollHandlers();
             FitToAvailableWidth();
-            if (_pendingPageRestoreIndex is null)
-                UpdateActivePageRender();
             UpdatePageLabel();
+            _ = Dispatcher.BeginInvoke(
+                DispatcherPriority.Loaded,
+                new Action(RestorePendingPagePosition));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
@@ -254,11 +250,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     private void ClearLoadedDocument()
     {
         _highResolutionRenderTimer.Stop();
-        _pendingHighResolutionPageIndex = -1;
-        RestoreHighResolutionPage();
+        RestoreHighResolutionPages();
         DetachPageImageSourceHandlers();
-        _trackedPageIndex = -1;
-        _pendingPageRestoreIndex = null;
+        _pendingPageRestorePosition = null;
         Renderer.Document = null;
         _loadedPath = null;
         _loadedDocument?.Dispose();
@@ -302,8 +296,58 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void UpdateTabPdfPage()
     {
-        if (DataContext is ViewerTabViewModel { IsPdf: true } tab)
+        if (DataContext is ViewerTabViewModel { IsPdf: true } tab
+            && string.Equals(tab.Path, _loadedPath, StringComparison.OrdinalIgnoreCase))
             tab.LastPdfPageIndex = _currentPageIndex;
+    }
+
+    private void UpdateTabPdfScrollPosition(double scrollOffset, double pageHeight)
+    {
+        if (DataContext is ViewerTabViewModel { IsPdf: true } tab
+            && string.Equals(tab.Path, _loadedPath, StringComparison.OrdinalIgnoreCase)
+            && pageHeight > 0
+            && double.IsFinite(pageHeight)
+            && double.IsFinite(scrollOffset))
+        {
+            tab.LastPdfScrollPosition = scrollOffset / pageHeight;
+        }
+    }
+
+    private void RestorePendingPagePosition()
+    {
+        if (_pendingPageRestorePosition is not { } pagePosition
+            || _loadedDocument is not { } document
+            || Renderer.PageCount == 0
+            || DataContext is not ViewerTabViewModel { IsPdf: true } tab
+            || !string.Equals(tab.Path, _loadedPath, StringComparison.OrdinalIgnoreCase)
+            || !ReferenceEquals(Renderer.Document, document))
+        {
+            return;
+        }
+
+        Renderer.UpdateLayout();
+        if (GetPrimaryScrollViewer() is not { } scrollViewer)
+            return;
+
+        var pageHeight = scrollViewer.ExtentHeight / Renderer.PageCount;
+        if (pageHeight <= 0 || !double.IsFinite(pageHeight))
+            return;
+
+        var targetOffset = Math.Clamp(
+            pagePosition * pageHeight,
+            0,
+            scrollViewer.ScrollableHeight);
+        _pendingPageRestorePosition = null;
+        _currentPageIndex = Math.Clamp(
+            (int)Math.Floor((targetOffset + scrollViewer.ViewportHeight / 2) / pageHeight),
+            0,
+            Renderer.PageCount - 1);
+        scrollViewer.ScrollToVerticalOffset(
+            targetOffset);
+        UpdateTabPdfPage();
+        UpdateTabPdfScrollPosition(targetOffset, pageHeight);
+        UpdatePageLabel();
+        UpdateActivePageRender();
     }
 
     private void NavigateToPage(int page)
@@ -323,8 +367,9 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         UpdateTabPdfPage();
         UpdatePageLabel();
         UpdateActivePageRender();
-        scrollViewer.ScrollToVerticalOffset(
-            Math.Min(page * pageHeight, scrollViewer.ScrollableHeight));
+        var targetOffset = Math.Min(page * pageHeight, scrollViewer.ScrollableHeight);
+        scrollViewer.ScrollToVerticalOffset(targetOffset);
+        UpdateTabPdfScrollPosition(targetOffset, pageHeight);
     }
 
     private void PreviousPage_Click(object sender, RoutedEventArgs e) =>
@@ -441,97 +486,111 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         if (_isReplacingPageSource || sender is not WpfImage image)
             return;
 
-        if (ReferenceEquals(image, _highResolutionPageImage)
-            && !ReferenceEquals(image.Source, _highResolutionPageSource))
-        {
-            ClearHighResolutionPageTracking();
-        }
+        if (_highResolutionPages.TryGetValue(image, out var renderedPage)
+            && !ReferenceEquals(image.Source, renderedPage.HighResolution))
+            _highResolutionPages.Remove(image);
 
-        if (Renderer.Items.IndexOf(image) == _currentPageIndex)
-            ScheduleHighResolutionPageRender(_currentPageIndex);
+        UpdateActivePageRender();
     }
 
     private void UpdateActivePageRender()
     {
-        if (_trackedPageIndex != _currentPageIndex)
-        {
-            _highResolutionRenderTimer.Stop();
-            _pendingHighResolutionPageIndex = -1;
-            RestoreHighResolutionPage();
-            _trackedPageIndex = _currentPageIndex;
-        }
-
-        ScheduleHighResolutionPageRender(_currentPageIndex);
-    }
-
-    private void ScheduleHighResolutionPageRender(int pageIndex)
-    {
-        if (pageIndex < 0 || pageIndex >= Renderer.Items.Count)
-            return;
-
-        if (ReferenceEquals(Renderer.Items[pageIndex], _highResolutionPageImage)
-            && ReferenceEquals(_highResolutionPageImage?.Source, _highResolutionPageSource))
-        {
-            return;
-        }
-
-        _pendingHighResolutionPageIndex = pageIndex;
         _highResolutionRenderTimer.Stop();
         _highResolutionRenderTimer.Start();
+    }
+
+    private HashSet<int> GetHighResolutionPageIndexes()
+    {
+        var visiblePages = new List<int>();
+        for (var pageIndex = 0; pageIndex < Renderer.PageCount; pageIndex++)
+        {
+            if (IsPageVisible(pageIndex))
+                visiblePages.Add(pageIndex);
+        }
+
+        var pageIndexes = visiblePages.ToHashSet();
+        if (visiblePages.Count > 0)
+        {
+            var previousPage = visiblePages[0] - 1;
+            var nextPage = visiblePages[^1] + 1;
+            if (previousPage >= 0)
+                pageIndexes.Add(previousPage);
+            if (nextPage < Renderer.PageCount)
+                pageIndexes.Add(nextPage);
+        }
+
+        return pageIndexes;
     }
 
     private void HighResolutionRenderTimer_Tick(object? sender, EventArgs e)
     {
         _highResolutionRenderTimer.Stop();
-        var pageIndex = _pendingHighResolutionPageIndex;
-        _pendingHighResolutionPageIndex = -1;
-        if (pageIndex != _currentPageIndex
-            || pageIndex != _trackedPageIndex
-            || Renderer.Document is not { } document
-            || Renderer.Items[pageIndex] is not WpfImage image
-            || image.Source is not BitmapSource preview
-            || image.ActualWidth <= 0
-            || image.ActualHeight <= 0
-            || !IsPageVisible(pageIndex))
-        {
-            return;
-        }
-
-        var dpiScale = VisualTreeHelper.GetDpi(Renderer).DpiScaleX;
-        var outputWidth = Math.Max(1, (int)Math.Ceiling(image.ActualWidth * dpiScale));
-        var outputHeight = Math.Max(1, (int)Math.Ceiling(image.ActualHeight * dpiScale));
-        if (preview.PixelWidth >= outputWidth && preview.PixelHeight >= outputHeight)
+        if (Renderer.Document is not { } document)
             return;
 
-        using var rendered = document.Pages[pageIndex].Render(
-            outputWidth,
-            outputHeight,
-            BitmapDpi,
-            BitmapDpi,
-            PdfRotation.Rotate0,
-            PdfRenderFlags.None);
-        using var stream = new MemoryStream();
-        rendered.Save(stream, ImageFormat.Png);
-        stream.Position = 0;
-
-        var bitmap = new BitmapImage();
-        bitmap.BeginInit();
-        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-        bitmap.StreamSource = stream;
-        bitmap.EndInit();
-        bitmap.Freeze();
-
-        _previewPageSource = preview;
-        _highResolutionPageImage = image;
-        _highResolutionPageSource = bitmap;
-        try
+        var targetPageIndexes = GetHighResolutionPageIndexes();
+        foreach (var (image, renderedPage) in _highResolutionPages.ToArray())
         {
-            _isReplacingPageSource = true;
-            image.Source = bitmap;
+            var pageIndex = Renderer.Items.IndexOf(image);
+            if (targetPageIndexes.Contains(pageIndex)
+                && pageIndex == renderedPage.PageIndex
+                && ReferenceEquals(Renderer.Items[pageIndex], image))
+            {
+                continue;
+            }
+
+            RestoreHighResolutionPage(image, renderedPage);
         }
-        finally
+
+        foreach (var pageIndex in targetPageIndexes)
         {
-            _isReplacingPageSource = false;
+            if (pageIndex < 0
+                || pageIndex >= Renderer.Items.Count
+                || Renderer.Items[pageIndex] is not WpfImage image
+                || image.Source is not BitmapSource source
+                || image.ActualWidth <= 0
+                || image.ActualHeight <= 0)
+            {
+                continue;
+            }
+
+            var preview = _highResolutionPages.TryGetValue(image, out var renderedPage)
+                ? renderedPage.Preview
+                : source;
+            var dpi = VisualTreeHelper.GetDpi(Renderer);
+            var outputWidth = Math.Max(1, (int)Math.Ceiling(image.ActualWidth * dpi.DpiScaleX));
+            var outputHeight = Math.Max(1, (int)Math.Ceiling(image.ActualHeight * dpi.DpiScaleY));
+            if (source.PixelWidth >= outputWidth && source.PixelHeight >= outputHeight)
+                continue;
+
+            using var rendered = document.Pages[pageIndex].Render(
+                outputWidth,
+                outputHeight,
+                BitmapDpi,
+                BitmapDpi,
+                PdfRotation.Rotate0,
+                PdfRenderFlags.None);
+            using var stream = new MemoryStream();
+            rendered.Save(stream, ImageFormat.Png);
+            stream.Position = 0;
+
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+
+            _highResolutionPages[image] = (pageIndex, preview, bitmap);
+            try
+            {
+                _isReplacingPageSource = true;
+                image.Source = bitmap;
+            }
+            finally
+            {
+                _isReplacingPageSource = false;
+            }
         }
     }
 
@@ -549,31 +608,29 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         return bounds.IntersectsWith(new Rect(0, 0, presenter.ActualWidth, presenter.ActualHeight));
     }
 
-    private void RestoreHighResolutionPage()
+    private void RestoreHighResolutionPages()
     {
-        var image = _highResolutionPageImage;
-        var preview = _previewPageSource;
-        var highResolution = _highResolutionPageSource;
-        ClearHighResolutionPageTracking();
-        if (image is null || preview is null || !ReferenceEquals(image.Source, highResolution))
+        foreach (var (image, renderedPage) in _highResolutionPages.ToArray())
+            RestoreHighResolutionPage(image, renderedPage);
+    }
+
+    private void RestoreHighResolutionPage(
+        WpfImage image,
+        (int PageIndex, BitmapSource Preview, BitmapSource HighResolution) renderedPage)
+    {
+        _highResolutionPages.Remove(image);
+        if (!ReferenceEquals(image.Source, renderedPage.HighResolution))
             return;
 
         try
         {
             _isReplacingPageSource = true;
-            image.Source = preview;
+            image.Source = renderedPage.Preview;
         }
         finally
         {
             _isReplacingPageSource = false;
         }
-    }
-
-    private void ClearHighResolutionPageTracking()
-    {
-        _highResolutionPageImage = null;
-        _previewPageSource = null;
-        _highResolutionPageSource = null;
     }
 
     private void Viewer_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
@@ -1252,36 +1309,37 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
     {
-        var previousPage = _currentPageIndex;
-        if (sender is ScrollViewer scrollViewer && Renderer.PageCount > 0)
+        if (sender is ScrollViewer scrollViewer
+            && ReferenceEquals(scrollViewer, GetPrimaryScrollViewer())
+            && Renderer.PageCount > 0
+            && _pendingPageRestorePosition is null)
         {
             var pageHeight = e.ExtentHeight / Renderer.PageCount;
             if (pageHeight > 0 && double.IsFinite(pageHeight))
             {
-                if (_pendingPageRestoreIndex is { } restorePage)
+                if (Math.Abs(e.VerticalChange) > 0.01)
                 {
-                    _pendingPageRestoreIndex = null;
-                    _currentPageIndex = Math.Clamp(restorePage, 0, Renderer.PageCount - 1);
-                    UpdateTabPdfPage();
-                    scrollViewer.ScrollToVerticalOffset(
-                        Math.Min(_currentPageIndex * pageHeight, scrollViewer.ScrollableHeight));
-                }
-                else
-                {
-                    var visiblePage = (int)Math.Floor(
-                        (scrollViewer.VerticalOffset + scrollViewer.ViewportHeight / 2) / pageHeight);
-                    _currentPageIndex = Math.Clamp(visiblePage, 0, Renderer.PageCount - 1);
-                    UpdateTabPdfPage();
-                }
+                    UpdateTabPdfScrollPosition(scrollViewer.VerticalOffset, pageHeight);
+                    if (Math.Abs(e.ExtentHeightChange) <= 0.01)
+                    {
+                        var visiblePage = (int)Math.Floor(
+                            (scrollViewer.VerticalOffset + scrollViewer.ViewportHeight / 2) / pageHeight);
+                        var nextPageIndex = Math.Clamp(visiblePage, 0, Renderer.PageCount - 1);
+                        if (nextPageIndex != _currentPageIndex)
+                        {
+                            _currentPageIndex = nextPageIndex;
+                            UpdateTabPdfPage();
+                            UpdatePageLabel();
+                        }
 
-                UpdatePageLabel();
+                        UpdateActivePageRender();
+                    }
+                }
+                else if (Math.Abs(e.ExtentHeightChange) > 0.01)
+                {
+                    UpdateTabPdfScrollPosition(scrollViewer.VerticalOffset, pageHeight);
+                }
             }
-        }
-
-        if (_currentPageIndex != previousPage
-            || Math.Abs(e.VerticalChange) > 0.01)
-        {
-            UpdateActivePageRender();
         }
 
         if (ReferenceEquals(sender, _pendingZoomScrollViewer)

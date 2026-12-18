@@ -213,14 +213,14 @@ public sealed class PdfiumTests
         Assert.Null(layoutError);
         Assert.True(viewerWidth > contentWidth);
         Assert.InRange(scaledPageWidth + 12 - contentWidth, -1, 1);
-        Assert.Equal(36, rendererDpi);
+        Assert.Equal(54, rendererDpi);
         Assert.True((rendererFlags & PdfRenderFlags.CorrectFromDpi) != 0);
         Assert.True(renderedPixelWidth + 1 >= displayedPixelWidth,
             $"Expected at least {displayedPixelWidth} render pixels, got {renderedPixelWidth}.");
-        Assert.True(nextPagePixelWidth < nextPageDisplayedPixelWidth * 0.75,
-            $"Expected the offscreen page to stay a low-resolution preview, got {nextPagePixelWidth} pixels.");
+        Assert.True(nextPagePixelWidth + 1 >= nextPageDisplayedPixelWidth,
+            $"Expected the adjacent offscreen page to reach full resolution, got {nextPagePixelWidth} pixels.");
         Assert.True(nextPageResolutionAfterNavigation >= dpiScale - 0.01);
-        Assert.True(previousPageResolutionAfterNavigation < 0.75);
+        Assert.True(previousPageResolutionAfterNavigation >= dpiScale - 0.01);
     }
 
     [Fact]
@@ -228,6 +228,9 @@ public sealed class PdfiumTests
     {
         Exception? loadError = null;
         int restoredPageIndex = -1;
+        int savedPageIndexAfterScroll = -1;
+        double restoredScrollPageCoordinate = 0;
+        double savedScrollPageCoordinateAfterScroll = 0;
         string? displayedPageNumber = null;
         var root = Path.Combine(Path.GetTempPath(), $"FloatyPdfRestore-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
@@ -240,7 +243,7 @@ public sealed class PdfiumTests
             PDFViewer? renderer = null;
             try
             {
-                var tab = new ViewerTabViewModel(path, DocumentKind.Pdf, 4);
+                var tab = new ViewerTabViewModel(path, DocumentKind.Pdf, 4, 4.65);
                 var viewer = new PdfViewer { DataContext = tab };
                 window = new Window
                 {
@@ -255,16 +258,38 @@ public sealed class PdfiumTests
                     ?? throw new InvalidOperationException("The PDF renderer was not found.");
                 var pageNumber = viewer.FindName("PageNumber") as TextBox
                     ?? throw new InvalidOperationException("The PDF page number field was not found.");
+                var scrollViewer = FindVisualChildren<ScrollViewer>(renderer)
+                    .OrderByDescending(candidate => candidate.ActualWidth)
+                    .First();
                 if (!PumpDispatcherUntil(
-                        () => renderer.PageCount == 8 && pageNumber.Text == "5",
+                        () => renderer.PageCount == 8
+                            && scrollViewer.ExtentHeight > 0
+                            && Math.Abs(
+                                scrollViewer.VerticalOffset
+                                    / (scrollViewer.ExtentHeight / renderer.PageCount)
+                                - 4.65) < 0.01,
                         TimeSpan.FromSeconds(10)))
                 {
                     throw new TimeoutException(
-                        $"Expected to restore page 5, but displayed page {pageNumber.Text}.");
+                        $"Expected to restore scroll position 4.65, but got "
+                        + $"{scrollViewer.VerticalOffset / (scrollViewer.ExtentHeight / renderer.PageCount)}.");
                 }
 
                 restoredPageIndex = tab.LastPdfPageIndex;
                 displayedPageNumber = pageNumber.Text;
+                restoredScrollPageCoordinate = scrollViewer.VerticalOffset
+                    / (scrollViewer.ExtentHeight / renderer.PageCount);
+                var pageHeight = scrollViewer.ExtentHeight / renderer.PageCount;
+                scrollViewer.ScrollToVerticalOffset(pageHeight * 6);
+                if (!PumpDispatcherUntil(
+                        () => pageNumber.Text == "7" && tab.LastPdfPageIndex == 6,
+                        TimeSpan.FromSeconds(5)))
+                {
+                    throw new TimeoutException("Scrolling did not update the tab's saved page.");
+                }
+
+                savedPageIndexAfterScroll = tab.LastPdfPageIndex;
+                savedScrollPageCoordinateAfterScroll = tab.LastPdfScrollPosition ?? -1;
             }
             catch (Exception exception)
             {
@@ -285,6 +310,9 @@ public sealed class PdfiumTests
         Assert.Null(loadError);
         Assert.Equal(4, restoredPageIndex);
         Assert.Equal("5", displayedPageNumber);
+        Assert.Equal(6, savedPageIndexAfterScroll);
+        Assert.InRange(restoredScrollPageCoordinate, 4.64, 4.66);
+        Assert.InRange(savedScrollPageCoordinateAfterScroll, 5.99, 6.01);
     }
 
     [Fact]

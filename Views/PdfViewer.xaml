@@ -201,7 +201,20 @@
                 <Button Content="−" Click="ZoomOut_Click" ToolTip="Verkleinern" Padding="7,3" />
                 <Button Content="+" Click="ZoomIn_Click" ToolTip="Vergrößern" Padding="7,3" />
                 <Button Content="Fit" Click="Fit_Click" ToolTip="PDF-Seite an die Fensterbreite anpassen" Padding="7,3" />
-                <Button Content="Kopieren" Click="CopyText_Click" ToolTip="Ausgewählten PDF-Text kopieren" Padding="7,3" />
+                <Button Click="CopyText_Click" ToolTip="Ausgewählten PDF-Text kopieren" Padding="7,3">
+                    <Viewbox Width="16" Height="16">
+                        <Canvas Width="16" Height="16">
+                            <Path Data="M2.5,5 H10.5 V14.5 H2.5 Z"
+                                  Stroke="{DynamicResource ForegroundBrush}"
+                                  StrokeThickness="1.2"
+                                  Fill="Transparent" />
+                            <Path Data="M5.5,2 H11 L14,5 V12 H5.5 Z M11,2 V5 H14"
+                                  Stroke="{DynamicResource ForegroundBrush}"
+                                  StrokeThickness="1.2"
+                                  Fill="Transparent" />
+                        </Canvas>
+                    </Viewbox>
+                </Button>
                 <Button Click="Capture_Click" ToolTip="Bereich aufnehmen" Padding="7,3">
                     <Viewbox Width="16" Height="16">
                         <Grid Width="16" Height="16">

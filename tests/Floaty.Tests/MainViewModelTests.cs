@@ -40,6 +40,33 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task OpenFilesKeepsOnlyTheTenMostRecentUniquePaths()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"FloatyRecentFiles-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var paths = Enumerable.Range(1, 12)
+            .Select(index => Path.Combine(root, $"document-{index}.pdf"))
+            .ToArray();
+        try
+        {
+            foreach (var path in paths)
+                File.WriteAllText(path, "%PDF-1.4");
+
+            var settings = new AppSettings();
+            var viewModel = new MainViewModel(settings);
+            await viewModel.OpenFilesAsync(paths);
+
+            Assert.Equal(
+                paths.Reverse().Take(10).Select(Path.GetFullPath),
+                settings.RecentFiles);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task OpenFilesReportsMissingAndUnsupportedInputs()
     {
         var viewModel = new MainViewModel(new AppSettings());
@@ -83,6 +110,21 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public void ClosingPdfTabPersistsItsLastPageForItsFullPath()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"FloatyRemembered-{Guid.NewGuid():N}.pdf");
+        var settings = new AppSettings { RememberPdfPages = true };
+        var viewModel = new MainViewModel(settings);
+        var tab = new ViewerTabViewModel(path, DocumentKind.Pdf, 7, 7.65);
+        viewModel.Tabs.Add(tab);
+
+        viewModel.CloseTab(tab);
+
+        Assert.Equal(7, settings.PdfPagePositions[Path.GetFullPath(path)]);
+        Assert.Equal(7.65, settings.PdfScrollPositions[Path.GetFullPath(path)]);
+    }
+
+    [Fact]
     public async Task OpenFilesRestoresRememberedPdfPageOnlyWhenEnabled()
     {
         var root = Path.Combine(Path.GetTempPath(), $"FloatyPdfPages-{Guid.NewGuid():N}");
@@ -97,27 +139,38 @@ public sealed class MainViewModelTests
                 PdfPagePositions = new Dictionary<string, int>
                 {
                     [Path.GetFullPath(pdfPath)] = 6
+                },
+                PdfScrollPositions = new Dictionary<string, double>
+                {
+                    [Path.GetFullPath(pdfPath)] = 6.75
                 }
             };
             var viewModel = new MainViewModel(settings);
             await viewModel.OpenFilesAsync([pdfPath]);
 
             Assert.Equal(6, Assert.Single(viewModel.Tabs).LastPdfPageIndex);
+            Assert.Equal(6.75, viewModel.Tabs[0].LastPdfScrollPosition);
 
             viewModel.SetRememberPdfPages(false);
             Assert.Empty(settings.PdfPagePositions);
+            Assert.Empty(settings.PdfScrollPositions);
 
             var disabledSettings = new AppSettings
             {
                 PdfPagePositions = new Dictionary<string, int>
                 {
                     [Path.GetFullPath(pdfPath)] = 6
+                },
+                PdfScrollPositions = new Dictionary<string, double>
+                {
+                    [Path.GetFullPath(pdfPath)] = 6.75
                 }
             };
             var disabledViewModel = new MainViewModel(disabledSettings);
             await disabledViewModel.OpenFilesAsync([pdfPath]);
 
             Assert.Equal(0, Assert.Single(disabledViewModel.Tabs).LastPdfPageIndex);
+            Assert.Null(disabledViewModel.Tabs[0].LastPdfScrollPosition);
         }
         finally
         {

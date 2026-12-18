@@ -14,17 +14,17 @@ Floaty is currently available for 64-bit Windows 10 and 11. The installer adds F
 ## What you can do
 
 - View JPG/JPEG, PNG, BMP, GIF, TIFF, WebP, and PDF files.
-- Keep Floaty above other windows, move it by dragging the title bar, and resize it from the window edges.
-- Open several files in tabs, drag files or folders into the window, and quickly switch between tabs. Closing a tab returns to the most recently used tab.
+- Keep Floaty above other windows, grab an empty area of the top title bar and drag to move it, and resize it from the window edges.
+- Open several files in tabs, drag files or folders into the window, and quickly switch between tabs. The File menu keeps the 10 most recently opened files handy; closing a tab returns to the most recently used tab.
 - Fit images or PDF pages to the available width, zoom, and pan. For images, `Ctrl`+mouse wheel zooms in and `Shift`+mouse wheel pans horizontally.
-- Read PDFs with continuous scrolling, page navigation, text selection and copying. The visible page is rendered at full resolution while surrounding pages remain lower-resolution previews to reduce memory use.
+- Read PDFs with continuous scrolling, page navigation, text selection and copying. Pages visible in the viewer and the immediately adjacent pages are rendered at full resolution; other nearby pages use improved-resolution previews to reduce memory use.
 - Use a touchscreen to pan and zoom with gestures. A one-finger scroll continues with inertia after you lift your finger; two fingers can scroll diagonally and pinch to zoom.
 - Capture a selected screen area or copy the visible viewer content.
 - Switch between dark and light themes and show or hide the floating toolbars.
 
 ## Settings
 
-Open Settings from the menu to choose whether Floaty should stay on top, reopen your last files, remember the last page for each PDF, or use a wider touch-friendly resize border. Optional move handles can also be shown at the bottom corners.
+Open Settings from the menu to choose whether Floaty should stay on top, reopen your last files, remember the reading position for each PDF, or use a wider touch-friendly resize border. Optional move handles can also be shown at the bottom corners.
 
 Window size, position, and preferences are stored locally in `%LOCALAPPDATA%\Floaty\settings.json`.
 

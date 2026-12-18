@@ -36,15 +36,35 @@ public sealed class SettingsService
             settings.WindowHeight = 520;
         if (settings.LastFiles is null)
             settings.LastFiles = [];
+        var recentFiles = settings.RecentFiles is { Count: > 0 }
+            ? settings.RecentFiles
+            : settings.LastFiles.AsEnumerable().Reverse();
+        settings.RecentFiles = recentFiles
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Take(10)
+            .ToList();
         settings.PdfPagePositions = settings.PdfPagePositions is null
             ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, int>(settings.PdfPagePositions, StringComparer.OrdinalIgnoreCase);
+        settings.PdfScrollPositions = settings.PdfScrollPositions is null
+            ? new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, double>(settings.PdfScrollPositions, StringComparer.OrdinalIgnoreCase);
         foreach (var path in settings.PdfPagePositions
             .Where(entry => string.IsNullOrWhiteSpace(entry.Key) || entry.Value < 0)
             .Select(entry => entry.Key)
             .ToArray())
         {
             settings.PdfPagePositions.Remove(path);
+        }
+        foreach (var path in settings.PdfScrollPositions
+            .Where(entry => string.IsNullOrWhiteSpace(entry.Key)
+                || !double.IsFinite(entry.Value)
+                || entry.Value < 0)
+            .Select(entry => entry.Key)
+            .ToArray())
+        {
+            settings.PdfScrollPositions.Remove(path);
         }
 
         return settings;

@@ -7,6 +7,27 @@ namespace Floaty.Tests;
 public sealed class SettingsServiceTests
 {
     [Fact]
+    public void LoadSeedsRecentFilesFromPreviouslySavedOpenTabs()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"FloatyRecentMigration-{Guid.NewGuid():N}");
+        var path = Path.Combine(root, "settings.json");
+        try
+        {
+            var service = new SettingsService(path);
+            service.Save(new AppSettings { LastFiles = ["first.pdf", "second.pdf"] });
+
+            var loaded = service.Load();
+
+            Assert.Equal(["second.pdf", "first.pdf"], loaded.RecentFiles);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void SaveAndLoadRetainsWindowAndStartupSettings()
     {
         var root = Path.Combine(Path.GetTempPath(), $"FloatySettingsTests-{Guid.NewGuid():N}");
@@ -26,10 +47,16 @@ public sealed class SettingsServiceTests
                 TouchResizeBorder = true,
                 ShowCornerMoveHandles = true,
                 LastFiles = ["first.png", "second.pdf"],
+                RecentFiles = ["C:\\docs\\first.pdf", "C:\\docs\\second.png"],
                 PdfPagePositions = new Dictionary<string, int>
                 {
                     ["C:\\docs\\first.pdf"] = 2,
                     ["C:\\docs\\second.pdf"] = 8
+                },
+                PdfScrollPositions = new Dictionary<string, double>
+                {
+                    ["C:\\docs\\first.pdf"] = 2.45,
+                    ["C:\\docs\\second.pdf"] = 8.9
                 }
             };
             var service = new SettingsService(path);
@@ -48,7 +75,9 @@ public sealed class SettingsServiceTests
             Assert.Equal(settings.TouchResizeBorder, loaded.TouchResizeBorder);
             Assert.Equal(settings.ShowCornerMoveHandles, loaded.ShowCornerMoveHandles);
             Assert.Equal(settings.LastFiles, loaded.LastFiles);
+            Assert.Equal(settings.RecentFiles, loaded.RecentFiles);
             Assert.Equal(settings.PdfPagePositions, loaded.PdfPagePositions);
+            Assert.Equal(settings.PdfScrollPositions, loaded.PdfScrollPositions);
         }
         finally
         {

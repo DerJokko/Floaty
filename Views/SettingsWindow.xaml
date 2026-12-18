@@ -131,7 +131,7 @@
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Margin="0,0,0,12" />
                     <CheckBox x:Name="RememberPdfPagesCheckBox"
-                              Content="Letzte PDF-Seite je Datei merken"
+                              Content="PDF-Leseposition je Datei merken"
                               Style="{StaticResource SettingsCheckBoxStyle}"
                               Margin="0,0,0,12" />
                     <CheckBox x:Name="TouchResizeBorderCheckBox"

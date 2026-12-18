@@ -10,6 +10,7 @@ using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Media.Imaging;
 using System.Windows.Shell;
+using System.Windows.Threading;
 using Floaty.Models;
 using Floaty.Services;
 using Floaty.ViewModels;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
 {
     private readonly SettingsService _settingsService;
     private readonly MainViewModel _viewModel;
+    private readonly DispatcherTimer _settingsSaveTimer;
     private Point _captureStart;
     private bool _isCapturing;
     private TouchDevice? _captureTouchDevice;
@@ -37,6 +39,12 @@ public partial class MainWindow : Window
         _settingsService = settingsService;
         _viewModel = new MainViewModel(settings);
         _viewModel.Tabs.CollectionChanged += Tabs_CollectionChanged;
+        _settingsSaveTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromSeconds(30)
+        };
+        _settingsSaveTimer.Tick += (_, _) => PersistRecentSettings();
+        _settingsSaveTimer.Start();
         TabsList.ItemContainerGenerator.StatusChanged += (_, _) => UpdateTabLayout();
         SizeChanged += (_, _) => UpdateTabLayout();
         DataContext = _viewModel;
@@ -128,7 +136,6 @@ public partial class MainWindow : Window
     private void Toolbar_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.LeftButton != MouseButtonState.Pressed
-            || IsPointWithinElement(TabsHost, e.GetPosition(this))
             || IsInteractiveToolbarElement(e.OriginalSource as DependencyObject, sender as DependencyObject))
             return;
 
@@ -141,7 +148,6 @@ public partial class MainWindow : Window
         var position = e.GetTouchPoint(this).Position;
         if (sender is not Border toolbar
             || _toolbarTouchDevice is not null
-            || IsPointWithinElement(TabsHost, position)
             || IsInteractiveToolbarElement(e.OriginalSource as DependencyObject, toolbar)
             || !e.TouchDevice.Capture(toolbar))
         {
@@ -194,14 +200,12 @@ public partial class MainWindow : Window
         return false;
     }
 
-    private bool IsPointWithinElement(FrameworkElement element, Point pointInWindow)
+    private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        var point = TranslatePoint(pointInWindow, element);
-        return new Rect(0, 0, element.ActualWidth, element.ActualHeight).Contains(point);
-    }
-
-    private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
         Dispatcher.BeginInvoke(UpdateTabLayout);
+        if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Reset)
+            Dispatcher.BeginInvoke(new Action(PersistRecentSettings), DispatcherPriority.Background);
+    }
 
     private void TabsDropdownButton_Click(object sender, RoutedEventArgs e)
     {
@@ -293,6 +297,34 @@ public partial class MainWindow : Window
     }
 
     private void OpenFile_Click(object sender, RoutedEventArgs e) => BrowseForFiles();
+
+    private void RecentFilesMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem menu)
+            return;
+
+        menu.Items.Clear();
+        foreach (var path in _viewModel.Settings.RecentFiles.Take(10))
+        {
+            var item = new MenuItem
+            {
+                Header = Path.GetFileName(path),
+                ToolTip = path,
+                Tag = path
+            };
+            item.Click += RecentFile_Click;
+            menu.Items.Add(item);
+        }
+
+        if (menu.Items.Count == 0)
+            menu.Items.Add(new MenuItem { Header = "Keine zuletzt geöffneten Dateien", IsEnabled = false });
+    }
+
+    private void RecentFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string path })
+            OpenFiles([path]);
+    }
 
     private void BrowseForFiles()
     {
@@ -636,7 +668,7 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
-        _viewModel.SaveRecentFiles();
+        _settingsSaveTimer.Stop();
         if (WindowState == WindowState.Normal)
         {
             _viewModel.Settings.WindowWidth = Width;
@@ -645,15 +677,19 @@ public partial class MainWindow : Window
             _viewModel.Settings.WindowTop = Top;
         }
 
+        PersistRecentSettings();
+    }
+
+    private void PersistRecentSettings()
+    {
+        _viewModel.SaveRecentFiles();
         try
         {
             _settingsService.Save(_viewModel.Settings);
         }
         catch (Exception exception)
         {
-            MessageBox.Show(this,
-                $"Die Einstellungen konnten nicht gespeichert werden.\n\n{exception.Message}",
-                "Floaty", MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowActionError("Die Einstellungen konnten nicht gespeichert werden.", exception);
         }
     }
 

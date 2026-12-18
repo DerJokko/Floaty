@@ -14,5 +14,7 @@ public sealed class AppSettings
     public bool ShowCornerMoveHandles { get; set; }
     public string ZoomMode { get; set; } = "Fit";
     public List<string> LastFiles { get; set; } = [];
+    public List<string> RecentFiles { get; set; } = [];
     public Dictionary<string, int> PdfPagePositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, double> PdfScrollPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
