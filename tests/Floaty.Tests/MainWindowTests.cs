@@ -44,7 +44,8 @@ public sealed class MainWindowTests
                         || frame.BorderThickness.Left != 2
                         || frame.Padding.Left != 4
                         || frame.BorderThickness.Left + frame.Padding.Left != 6
-                        || chrome?.ResizeBorderThickness.Left != 18)
+                        || chrome?.ResizeBorderThickness.Left != 18
+                        || chrome.ResizeBorderThickness.Right != 4)
                     {
                         throw new InvalidOperationException("The touch resize frame changed its size or hit area.");
                     }
@@ -79,9 +80,20 @@ public sealed class MainWindowTests
                     if (floatingToolbarsToggle?.IsChecked != true)
                         throw new InvalidOperationException("Floating toolbars should be visible by default.");
 
+                    LocalizationService.SetLanguage("en");
+                    if (!string.Equals(compactModeMenuItem.Header as string, "Use compact mode", StringComparison.Ordinal))
+                        throw new InvalidOperationException("The menu did not update to the selected language.");
+                    LocalizationService.SetLanguage("de");
+
                     var settingsWindow = new Floaty.Views.SettingsWindow(viewModel.Settings) { Owner = window };
                     settingsWindow.Show();
                     settingsWindow.UpdateLayout();
+                    var languageComboBox = settingsWindow.FindName("LanguageComboBox") as System.Windows.Controls.ComboBox;
+                    if (languageComboBox is null)
+                        throw new InvalidOperationException("The language selector was not found.");
+                    languageComboBox.SelectedValue = "en";
+                    if (settingsWindow.SelectedLanguage != "en")
+                        throw new InvalidOperationException("The language selector did not retain the selected language.");
                     settingsWindow.Close();
 
                     floatingToolbarsToggle.IsChecked = false;

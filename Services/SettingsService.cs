@@ -28,7 +28,7 @@ public sealed class SettingsService
             return new AppSettings();
 
         var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_settingsPath), JsonOptions)
-            ?? throw new InvalidDataException("Die Einstellungsdatei enthält keine gültigen Einstellungen.");
+            ?? throw new InvalidDataException(LocalizationService.GetString("Error_InvalidSettings"));
 
         if (!double.IsFinite(settings.WindowWidth) || settings.WindowWidth < 360)
             settings.WindowWidth = 720;
@@ -73,7 +73,7 @@ public sealed class SettingsService
     public void Save(AppSettings settings)
     {
         var directory = Path.GetDirectoryName(_settingsPath)
-            ?? throw new InvalidOperationException("Der Speicherort der Einstellungen ist ungültig.");
+            ?? throw new InvalidOperationException(LocalizationService.GetString("Error_InvalidSettingsPath"));
         Directory.CreateDirectory(directory);
 
         var temporaryPath = _settingsPath + ".tmp";

@@ -142,8 +142,7 @@ public sealed class PdfiumTests
                 var contentPresenter = FindVisualChildren<ScrollContentPresenter>(renderer)
                     .FirstOrDefault()
                     ?? throw new InvalidOperationException("The PDF viewer has no content presenter.");
-                var fitButton = FindVisualChildren<Button>(viewer)
-                    .FirstOrDefault(button => Equals(button.Content, "Fit"))
+                var fitButton = viewer.FindName("FitButton") as Button
                     ?? throw new InvalidOperationException("The PDF fit button was not found.");
                 fitButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, fitButton));
                 window.UpdateLayout();
@@ -181,6 +180,38 @@ public sealed class PdfiumTests
                 var scrollViewer = FindVisualChildren<ScrollViewer>(renderer)
                     .OrderByDescending(candidate => candidate.ActualWidth)
                     .First();
+                var nextSectionButton = viewer.FindName("NextSectionButton") as Button
+                    ?? throw new InvalidOperationException("The next-section button was not found.");
+                var previousSectionButton = viewer.FindName("PreviousSectionButton") as Button
+                    ?? throw new InvalidOperationException("The previous-section button was not found.");
+                var nextPageButton = viewer.FindName("NextPageButton") as Button
+                    ?? throw new InvalidOperationException("The next-page button was not found.");
+                var previousPageButton = viewer.FindName("PreviousPageButton") as Button
+                    ?? throw new InvalidOperationException("The previous-page button was not found.");
+                var pageHeight = scrollViewer.ExtentHeight / renderer.PageCount;
+                var overlap = Math.Min(48, scrollViewer.ViewportHeight * 0.08);
+                var sectionDistance = scrollViewer.ViewportHeight - overlap;
+
+                nextSectionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, nextSectionButton));
+                window.UpdateLayout();
+                if (Math.Abs(scrollViewer.VerticalOffset - sectionDistance) > 1)
+                    throw new InvalidOperationException("Next-section navigation did not scroll by one overlapping viewport.");
+
+                previousSectionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, previousSectionButton));
+                window.UpdateLayout();
+                if (Math.Abs(scrollViewer.VerticalOffset) > 1)
+                    throw new InvalidOperationException("Previous-section navigation did not restore the previous viewport.");
+
+                nextPageButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, nextPageButton));
+                window.UpdateLayout();
+                if (Math.Abs(scrollViewer.VerticalOffset - pageHeight) > 1)
+                    throw new InvalidOperationException("Next-page navigation did not jump to the page start.");
+
+                previousPageButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, previousPageButton));
+                window.UpdateLayout();
+                if (Math.Abs(scrollViewer.VerticalOffset) > 1)
+                    throw new InvalidOperationException("Previous-page navigation did not jump to the page start.");
+
                 scrollViewer.ScrollToVerticalOffset(scrollViewer.ScrollableHeight);
                 window.UpdateLayout();
                 if (!PumpDispatcherUntil(

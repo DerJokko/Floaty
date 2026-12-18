@@ -43,6 +43,7 @@ public sealed class SettingsServiceTests
                 AlwaysOnTop = false,
                 DarkMode = false,
                 CompactMode = true,
+                Language = "en",
                 ReopenLastFiles = true,
                 RememberPdfPages = true,
                 TouchResizeBorder = true,
@@ -72,6 +73,7 @@ public sealed class SettingsServiceTests
             Assert.Equal(settings.AlwaysOnTop, loaded.AlwaysOnTop);
             Assert.Equal(settings.DarkMode, loaded.DarkMode);
             Assert.Equal(settings.CompactMode, loaded.CompactMode);
+            Assert.Equal(settings.Language, loaded.Language);
             Assert.Equal(settings.ReopenLastFiles, loaded.ReopenLastFiles);
             Assert.Equal(settings.RememberPdfPages, loaded.RememberPdfPages);
             Assert.Equal(settings.TouchResizeBorder, loaded.TouchResizeBorder);

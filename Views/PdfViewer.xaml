@@ -183,7 +183,8 @@
                 </Style>
             </Border.Style>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="‹" Click="PreviousPage_Click" ToolTip="Vorherige Seite" Padding="7,3" />
+                <Button x:Name="PreviousPageButton" Content="«" Click="PreviousPage_Click" ToolTip="{DynamicResource Tooltip_PreviousPage}" Padding="7,3" />
+                <Button x:Name="PreviousSectionButton" Content="‹" Click="PreviousSection_Click" ToolTip="{DynamicResource Tooltip_PreviousSection}" Padding="7,3" />
                 <TextBox x:Name="PageNumber"
                          Width="42"
                          Text="1"
@@ -196,12 +197,13 @@
                            Foreground="{DynamicResource ForegroundBrush}"
                            VerticalAlignment="Center"
                            Margin="0,0,3,0" />
-                <Button Content="›" Click="NextPage_Click" ToolTip="Nächste Seite" Padding="7,3" />
+                <Button x:Name="NextSectionButton" Content="›" Click="NextSection_Click" ToolTip="{DynamicResource Tooltip_NextSection}" Padding="7,3" />
+                <Button x:Name="NextPageButton" Content="»" Click="NextPage_Click" ToolTip="{DynamicResource Tooltip_NextPage}" Padding="7,3" />
                 <Border Width="1" Height="22" Background="{DynamicResource SurfaceBorderBrush}" Margin="4,0" />
-                <Button Content="−" Click="ZoomOut_Click" ToolTip="Verkleinern" Padding="7,3" />
-                <Button Content="+" Click="ZoomIn_Click" ToolTip="Vergrößern" Padding="7,3" />
-                <Button Content="Fit" Click="Fit_Click" ToolTip="PDF-Seite an die Fensterbreite anpassen" Padding="7,3" />
-                <Button Click="CopyText_Click" ToolTip="Ausgewählten PDF-Text kopieren" Padding="7,3">
+                <Button Content="−" Click="ZoomOut_Click" ToolTip="{DynamicResource Tooltip_ZoomOut}" Padding="7,3" />
+                <Button Content="+" Click="ZoomIn_Click" ToolTip="{DynamicResource Tooltip_ZoomIn}" Padding="7,3" />
+                <Button x:Name="FitButton" Content="{DynamicResource Label_Fit}" Click="Fit_Click" ToolTip="{DynamicResource Tooltip_FitPdf}" Padding="7,3" />
+                <Button Click="CopyText_Click" ToolTip="{DynamicResource Tooltip_CopyPdfText}" Padding="7,3">
                     <Viewbox Width="16" Height="16">
                         <Canvas Width="16" Height="16">
                             <Path Data="M2.5,5 H10.5 V14.5 H2.5 Z"
@@ -215,7 +217,7 @@
                         </Canvas>
                     </Viewbox>
                 </Button>
-                <Button Click="Capture_Click" ToolTip="Bereich aufnehmen" Padding="7,3">
+                <Button Click="Capture_Click" ToolTip="{DynamicResource Tooltip_CaptureArea}" Padding="7,3">
                     <Viewbox Width="16" Height="16">
                         <Grid Width="16" Height="16">
                             <Path Data="M2,4 L5,4 L6.5,2 L10.5,2 L12,4 L14,4 Q16,4 16,6 L16,13 Q16,15 14,15 L2,15 Q0,15 0,13 L0,6 Q0,4 2,4 Z"

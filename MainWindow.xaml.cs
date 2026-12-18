@@ -126,7 +126,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Die Dateien konnten nicht geöffnet werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_OpenFiles"), exception);
         }
     }
 
@@ -404,7 +404,11 @@ public partial class MainWindow : Window
         }
 
         if (menu.Items.Count == 0)
-            menu.Items.Add(new MenuItem { Header = "Keine zuletzt geöffneten Dateien", IsEnabled = false });
+            menu.Items.Add(new MenuItem
+            {
+                Header = LocalizationService.GetString("Menu_NoRecent"),
+                IsEnabled = false
+            });
     }
 
     private void RecentFile_Click(object sender, RoutedEventArgs e)
@@ -417,8 +421,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "Dateien mit Floaty öffnen",
-            Filter = "Unterstützte Dateien|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff;*.webp;*.pdf|Alle Dateien|*.*",
+            Title = LocalizationService.GetString("OpenDialog_Title"),
+            Filter = LocalizationService.GetString("OpenDialog_Filter"),
             Multiselect = true,
             CheckFileExists = true
         };
@@ -468,7 +472,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Der Explorer konnte nicht gestartet werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_Explorer"), exception);
         }
     }
 
@@ -484,7 +488,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Der Dateipfad konnte nicht kopiert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_CopyPath"), exception);
         }
     }
 
@@ -501,7 +505,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Der sichtbare Viewer-Inhalt konnte nicht kopiert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_CopyVisible"), exception);
         }
     }
 
@@ -519,7 +523,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Der Inhalt konnte nicht kopiert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_CopyContent"), exception);
         }
     }
 
@@ -673,7 +677,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Der ausgewählte Bereich konnte nicht kopiert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_Capture"), exception);
         }
     }
 
@@ -705,6 +709,8 @@ public partial class MainWindow : Window
         _viewModel.AlwaysOnTop = dialog.AlwaysOnTop;
         _viewModel.DarkMode = dialog.DarkMode;
         _viewModel.CompactMode = dialog.CompactMode;
+        _viewModel.Settings.Language = dialog.SelectedLanguage;
+        LocalizationService.SetLanguage(dialog.SelectedLanguage);
         ApplyResizeBorder(dialog.TouchResizeBorder);
         SetCornerMoveHandlesVisibility(dialog.ShowCornerMoveHandles);
         try
@@ -713,7 +719,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Die Einstellungen konnten nicht gespeichert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_SaveSettings"), exception);
         }
     }
 
@@ -721,7 +727,9 @@ public partial class MainWindow : Window
     {
         var chrome = WindowChrome.GetWindowChrome(this);
         if (chrome is not null)
-            chrome.ResizeBorderThickness = touchFriendly ? new Thickness(18) : new Thickness(7);
+            chrome.ResizeBorderThickness = touchFriendly
+                ? new Thickness(18, 18, 4, 18)
+                : new Thickness(7);
 
         WindowFrame.Padding = touchFriendly ? new Thickness(4) : new Thickness(0);
         WindowFrame.BorderThickness = touchFriendly ? new Thickness(2) : new Thickness(0);
@@ -747,8 +755,8 @@ public partial class MainWindow : Window
 
     private void About_Click(object sender, RoutedEventArgs e) =>
         MessageBox.Show(this,
-            $"Floaty {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}\nSchlanker Bild- und PDF-Viewer für Windows.",
-            "Über Floaty", MessageBoxButton.OK, MessageBoxImage.Information);
+            $"Floaty {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)}\n{LocalizationService.GetString("About_Description")}",
+            LocalizationService.GetString("Menu_About"), MessageBoxButton.OK, MessageBoxImage.Information);
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
@@ -773,7 +781,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowActionError("Die Einstellungen konnten nicht gespeichert werden.", exception);
+            ShowActionError(LocalizationService.GetString("Error_SaveSettings"), exception);
         }
     }
 

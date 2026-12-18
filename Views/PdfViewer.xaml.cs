@@ -229,7 +229,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
         }
         catch (Exception exception)
         {
-            ErrorLabel.Text = $"PDF konnte nicht geöffnet werden:\n{exception.Message}";
+            ErrorLabel.Text = $"{LocalizationService.GetString("Error_PdfOpen")}\n{exception.Message}";
             ErrorLabel.Visibility = Visibility.Visible;
         }
         finally
@@ -377,6 +377,31 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
 
     private void NextPage_Click(object sender, RoutedEventArgs e) =>
         NavigateToPage(Math.Min(Renderer.PageCount - 1, _currentPageIndex + 1));
+
+    private void PreviousSection_Click(object sender, RoutedEventArgs e) =>
+        ScrollToAdjacentSection(-1);
+
+    private void NextSection_Click(object sender, RoutedEventArgs e) =>
+        ScrollToAdjacentSection(1);
+
+    private void ScrollToAdjacentSection(double direction)
+    {
+        if (GetPrimaryScrollViewer() is not { } scrollViewer
+            || scrollViewer.ViewportHeight <= 0
+            || !double.IsFinite(scrollViewer.ViewportHeight))
+        {
+            return;
+        }
+
+        var viewportHeight = scrollViewer.ViewportHeight;
+        var overlap = Math.Min(48, viewportHeight * 0.08);
+        var distance = Math.Max(1, viewportHeight - overlap);
+        var targetOffset = Math.Clamp(
+            scrollViewer.VerticalOffset + direction * distance,
+            0,
+            scrollViewer.ScrollableHeight);
+        scrollViewer.ScrollToVerticalOffset(targetOffset);
+    }
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e)
     {
@@ -1391,7 +1416,7 @@ public partial class PdfViewer : UserControl, IRegionCropProvider
     }
 
     private void ShowClipboardError(Exception exception) =>
-        MessageBox.Show($"Der Inhalt konnte nicht in die Zwischenablage kopiert werden.\n\n{exception.Message}",
+        MessageBox.Show($"{LocalizationService.GetString("Error_CopyPdfText")}\n\n{exception.Message}",
             "Floaty", MessageBoxButton.OK, MessageBoxImage.Error);
 
     private static WpfImage? FindPageImage(DependencyObject root)

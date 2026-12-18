@@ -39,7 +39,7 @@ public sealed class SingleInstanceService : IDisposable
             }
         }
 
-        throw new IOException("Die Verbindung zur laufenden Floaty-Instanz ist fehlgeschlagen.", lastError);
+        throw new IOException(LocalizationService.GetString("Error_PipeConnection"), lastError);
     }
 
     public async Task ListenAsync(Action<IReadOnlyList<string>> onArguments)
@@ -62,7 +62,7 @@ public sealed class SingleInstanceService : IDisposable
                     continue;
 
                 var paths = JsonSerializer.Deserialize<string[]>(line)
-                    ?? throw new InvalidDataException("Die IPC-Nachricht enthält keine Dateiliste.");
+                    ?? throw new InvalidDataException(LocalizationService.GetString("Error_InvalidPipeMessage"));
                 onArguments(paths);
             }
             catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)

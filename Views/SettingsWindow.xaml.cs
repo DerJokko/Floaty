@@ -15,6 +15,9 @@ public partial class SettingsWindow : Window
         RememberPdfPagesCheckBox.IsChecked = settings.RememberPdfPages;
         TouchResizeBorderCheckBox.IsChecked = settings.TouchResizeBorder;
         ShowCornerMoveHandlesCheckBox.IsChecked = settings.ShowCornerMoveHandles;
+        LanguageComboBox.SelectedValue = settings.Language;
+        if (LanguageComboBox.SelectedItem is null)
+            LanguageComboBox.SelectedValue = "de";
     }
 
     public bool AlwaysOnTop => AlwaysOnTopCheckBox.IsChecked == true;
@@ -24,6 +27,7 @@ public partial class SettingsWindow : Window
     public bool RememberPdfPages => RememberPdfPagesCheckBox.IsChecked == true;
     public bool TouchResizeBorder => TouchResizeBorderCheckBox.IsChecked == true;
     public bool ShowCornerMoveHandles => ShowCornerMoveHandlesCheckBox.IsChecked == true;
+    public string SelectedLanguage => LanguageComboBox.SelectedValue as string ?? "de";
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 

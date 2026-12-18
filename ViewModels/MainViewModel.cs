@@ -82,9 +82,9 @@ public sealed class MainViewModel : ViewModelBase
         foreach (var path in inputPaths)
         {
             if (!File.Exists(path) && !Directory.Exists(path))
-                failures.Add($"{path}: Datei oder Ordner nicht gefunden.");
+                failures.Add($"{path}: {LocalizationService.GetString("Error_FileNotFound")}");
             else if (!Directory.Exists(path) && !FileService.TryGetKind(path, out _))
-                failures.Add($"{path}: Dateiformat wird nicht unterstützt.");
+                failures.Add($"{path}: {LocalizationService.GetString("Error_UnsupportedFile")}");
         }
 
         try
@@ -138,7 +138,8 @@ public sealed class MainViewModel : ViewModelBase
         }
 
         if (failures.Count > 0)
-            ErrorOccurred?.Invoke("Einige Dateien konnten nicht geöffnet werden:\n\n" + string.Join("\n", failures));
+            ErrorOccurred?.Invoke(
+                $"{LocalizationService.GetString("Error_SomeFilesOpen")}\n\n{string.Join("\n", failures)}");
     }
 
     public void CloseTab(ViewerTabViewModel? tab)

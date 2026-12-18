@@ -2,6 +2,10 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Floaty;component/Resources/Languages/Strings.de.xaml" />
+            </ResourceDictionary.MergedDictionaries>
         <SolidColorBrush x:Key="WindowBackground" Color="#191A1D" />
         <SolidColorBrush x:Key="PanelBackground" Color="#222328" />
         <SolidColorBrush x:Key="ToolbarBackground" Color="#202126" />
@@ -226,5 +230,6 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

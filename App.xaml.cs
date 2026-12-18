@@ -18,6 +18,7 @@ public partial class App : Application
 
         try
         {
+            LocalizationService.SetLanguage("de");
             _instanceMutex = new Mutex(initiallyOwned: true, "Local\\Floaty.Viewer.Singleton", out var isPrimary);
             if (!isPrimary)
             {
@@ -28,7 +29,7 @@ public partial class App : Application
                 catch (Exception exception)
                 {
                     MessageBox.Show(
-                        $"Die laufende Floaty-Instanz konnte die Dateien nicht übernehmen.\n\n{exception.Message}",
+                        $"{LocalizationService.GetString("Error_StartupForward")}\n\n{exception.Message}",
                         "Floaty",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
@@ -47,13 +48,15 @@ public partial class App : Application
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidDataException)
             {
                 MessageBox.Show(
-                    $"Die Einstellungen konnten nicht geladen werden. Die Standardwerte werden verwendet.\n\n{exception.Message}",
+                    $"{LocalizationService.GetString("Error_LoadSettings")}\n\n{exception.Message}",
                     "Floaty",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 settings = new AppSettings();
             }
 
+            LocalizationService.SetLanguage(settings.Language);
+            settings.Language = LocalizationService.CurrentLanguage;
             ApplyTheme(settings.DarkMode);
             var window = new MainWindow(settings, settingsService);
             MainWindow = window;
@@ -62,7 +65,7 @@ public partial class App : Application
             _singleInstanceService = new SingleInstanceService();
             _singleInstanceService.Error += exception =>
                 Dispatcher.BeginInvoke(() => MessageBox.Show(
-                    $"Fehler beim Empfangen geöffneter Dateien:\n\n{exception.Message}",
+                    $"{LocalizationService.GetString("Error_ReceiveFiles")}\n\n{exception.Message}",
                     "Floaty",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error));
@@ -75,7 +78,7 @@ public partial class App : Application
         catch (Exception exception)
         {
             MessageBox.Show(
-                $"Floaty konnte nicht gestartet werden.\n\n{exception.Message}",
+                $"{LocalizationService.GetString("Error_Startup")}\n\n{exception.Message}",
                 "Floaty",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);

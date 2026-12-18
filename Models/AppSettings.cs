@@ -13,6 +13,7 @@ public sealed class AppSettings
     public bool RememberPdfPages { get; set; }
     public bool TouchResizeBorder { get; set; }
     public bool ShowCornerMoveHandles { get; set; }
+    public string Language { get; set; } = "de";
     public string ZoomMode { get; set; } = "Fit";
     public List<string> LastFiles { get; set; } = [];
     public List<string> RecentFiles { get; set; } = [];

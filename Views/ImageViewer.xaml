@@ -53,21 +53,21 @@
                 </Style>
             </Border.Style>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Fit" Click="Fit_Click" ToolTip="An Fenster anpassen" Padding="7,3" />
-                <Button Content="100%" Click="ActualSize_Click" ToolTip="Originalgröße" Padding="7,3" />
+                <Button Content="{DynamicResource Label_Fit}" Click="Fit_Click" ToolTip="{DynamicResource Tooltip_FitImage}" Padding="7,3" />
+                <Button Content="100%" Click="ActualSize_Click" ToolTip="{DynamicResource Tooltip_OriginalSize}" Padding="7,3" />
                 <TextBlock x:Name="ZoomLabel"
                            Text="100%"
                            Foreground="{DynamicResource ForegroundBrush}"
                            VerticalAlignment="Center"
                            Margin="5,0"
-                           ToolTip="Zoom relativ zur Originalauflösung" />
+                           ToolTip="{DynamicResource Tooltip_ImageZoom}" />
                 <Border Width="1" Height="22" Background="{DynamicResource SurfaceBorderBrush}" Margin="4,0" />
                 <TextBlock Text="{Binding ImageInformation}"
                            Foreground="{DynamicResource ForegroundBrush}"
                            VerticalAlignment="Center"
                            Margin="4,0" />
                 <Border Width="1" Height="22" Background="{DynamicResource SurfaceBorderBrush}" Margin="4,0" />
-                <Button Click="Capture_Click" ToolTip="Bereich aufnehmen" Padding="7,3">
+                <Button Click="Capture_Click" ToolTip="{DynamicResource Tooltip_CaptureArea}" Padding="7,3">
                     <Viewbox Width="16" Height="16">
                         <Grid Width="16" Height="16">
                             <Path Data="M2,4 L5,4 L6.5,2 L10.5,2 L12,4 L14,4 Q16,4 16,6 L16,13 Q16,15 14,15 L2,15 Q0,15 0,13 L0,6 Q0,4 2,4 Z"

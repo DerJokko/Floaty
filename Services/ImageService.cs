@@ -30,10 +30,10 @@ public static class ImageService
     {
         using var stream = File.OpenRead(path);
         using var bitmap = SKBitmap.Decode(stream)
-            ?? throw new InvalidDataException("Die WebP-Datei kann nicht dekodiert werden.");
+            ?? throw new InvalidDataException(LocalizationService.GetString("Error_WebpDecode"));
         using var image = SKImage.FromBitmap(bitmap);
         using var encoded = image.Encode(SKEncodedImageFormat.Png, 100)
-            ?? throw new InvalidDataException("Das WebP-Bild konnte nicht konvertiert werden.");
+            ?? throw new InvalidDataException(LocalizationService.GetString("Error_WebpConvert"));
         using var pngStream = encoded.AsStream();
 
         var result = new BitmapImage();

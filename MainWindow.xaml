@@ -109,11 +109,11 @@
                     <ContextMenu Background="{DynamicResource PanelBackground}"
                                  Foreground="{DynamicResource ForegroundBrush}"
                                  BorderBrush="{DynamicResource SurfaceBorderBrush}">
-                        <MenuItem Header="Schließen" Tag="Close" />
-                        <MenuItem Header="Alle anderen schließen" Tag="CloseOthers" />
+                        <MenuItem Header="{DynamicResource Menu_TabClose}" Tag="Close" />
+                        <MenuItem Header="{DynamicResource Menu_TabCloseOthers}" Tag="CloseOthers" />
                         <Separator />
-                        <MenuItem Header="Im Explorer anzeigen" Tag="Reveal" />
-                        <MenuItem Header="Dateipfad kopieren" Tag="CopyPath" />
+                        <MenuItem Header="{DynamicResource Menu_ShowInExplorer}" Tag="Reveal" />
+                        <MenuItem Header="{DynamicResource Menu_CopyPath}" Tag="CopyPath" />
                     </ContextMenu>
                 </Setter.Value>
             </Setter>
@@ -149,7 +149,7 @@
                             Margin="2"
                             Style="{StaticResource ToolbarToggleButtonStyle}"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            ToolTip="Schwebende Werkzeugleisten ein- oder ausblenden">
+                            ToolTip="{DynamicResource Toolbar_ShowFloating}">
                         <Viewbox Width="16" Height="16">
                             <Grid Width="16" Height="16">
                                 <Rectangle Width="13"
@@ -197,7 +197,7 @@
                                   Padding="0"
                                   Style="{StaticResource ToolbarToggleButtonStyle}"
                                   shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                  ToolTip="Immer im Vordergrund umschalten">
+                                  ToolTip="{DynamicResource Toolbar_AlwaysOnTop}">
                         <Viewbox Width="16" Height="16">
                             <Grid Width="16" Height="16">
                                 <Border Width="12"
@@ -230,79 +230,79 @@
                             Margin="1"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Minimize_Click"
-                            ToolTip="Minimieren" />
+                            ToolTip="{DynamicResource Toolbar_Minimize}" />
                     <Button Content="□"
                             Width="28" Height="28" Padding="0"
                             Margin="1"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Maximize_Click"
-                            ToolTip="Maximieren / Wiederherstellen" />
+                            ToolTip="{DynamicResource Toolbar_MaximizeRestore}" />
                     <Button Content="×"
                             Width="28" Height="28" Padding="0"
                             Margin="1"
                             Background="{DynamicResource DangerBackground}" BorderBrush="{DynamicResource DangerBackground}"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="Close_Click"
-                            ToolTip="Schließen" />
+                            ToolTip="{DynamicResource Toolbar_Close}" />
                 </StackPanel>
                 <Menu DockPanel.Dock="Left"
                       VerticalAlignment="Center"
                       Margin="8,0,0,0"
                       Background="Transparent"
                       Foreground="{DynamicResource ForegroundBrush}">
-                    <MenuItem Header="_Datei"
+                    <MenuItem Header="{DynamicResource Menu_File}"
                               shell:WindowChrome.IsHitTestVisibleInChrome="True"
                               SubmenuOpened="SettingsMenu_SubmenuOpened">
-                        <MenuItem Header="Datei öffnen…" InputGestureText="Ctrl+O" Click="OpenFile_Click" />
+                        <MenuItem Header="{DynamicResource Menu_OpenFile}" InputGestureText="Ctrl+O" Click="OpenFile_Click" />
                         <MenuItem x:Name="RecentFilesMenuItem"
-                                  Header="Zuletzt geöffnet"
+                                  Header="{DynamicResource Menu_Recent}"
                                   SubmenuOpened="RecentFilesMenu_SubmenuOpened">
-                            <MenuItem Header="Keine zuletzt geöffneten Dateien" IsEnabled="False" />
+                            <MenuItem Header="{DynamicResource Menu_NoRecent}" IsEnabled="False" />
                         </MenuItem>
-                        <MenuItem Header="Zuletzt geöffnete Dateien beim Start wieder öffnen"
+                        <MenuItem Header="{DynamicResource Menu_ReopenRecent}"
                                   IsCheckable="True"
                                   Tag="ReopenLastFiles"
                                   Click="SettingMenuItem_Click" />
                         <Separator />
-                        <MenuItem Header="Aktuellen Tab schließen" InputGestureText="Ctrl+W" Click="CloseCurrent_Click" />
-                        <MenuItem Header="Alle Tabs schließen" InputGestureText="Ctrl+Shift+W" Click="CloseAll_Click" />
+                        <MenuItem Header="{DynamicResource Menu_CloseCurrent}" InputGestureText="Ctrl+W" Click="CloseCurrent_Click" />
+                        <MenuItem Header="{DynamicResource Menu_CloseAll}" InputGestureText="Ctrl+Shift+W" Click="CloseAll_Click" />
                         <Separator />
-                        <MenuItem Header="Alle Einstellungen…" Click="Settings_Click" />
-                        <MenuItem Header="_Hilfe">
-                            <MenuItem Header="Über Floaty" Click="About_Click" />
+                        <MenuItem Header="{DynamicResource Menu_AllSettings}" Click="Settings_Click" />
+                        <MenuItem Header="{DynamicResource Menu_Help}">
+                            <MenuItem Header="{DynamicResource Menu_About}" Click="About_Click" />
                         </MenuItem>
                         <Separator />
-                        <MenuItem Header="Beenden" Click="Close_Click" />
+                        <MenuItem Header="{DynamicResource Menu_Exit}" Click="Close_Click" />
                     </MenuItem>
-                    <MenuItem Header="_Ansicht"
+                    <MenuItem Header="{DynamicResource Menu_View}"
                               shell:WindowChrome.IsHitTestVisibleInChrome="True"
                               SubmenuOpened="SettingsMenu_SubmenuOpened">
-                        <MenuItem Header="Sichtbaren Inhalt kopieren" InputGestureText="Ctrl+Shift+C" Click="CopyVisible_Click" />
-                        <MenuItem Header="Bereich aufnehmen…" InputGestureText="Ctrl+Shift+S" Click="StartCapture_Click" />
+                        <MenuItem Header="{DynamicResource Menu_CopyVisible}" InputGestureText="Ctrl+Shift+C" Click="CopyVisible_Click" />
+                        <MenuItem Header="{DynamicResource Menu_CaptureArea}" InputGestureText="Ctrl+Shift+S" Click="StartCapture_Click" />
                         <Separator />
-                        <MenuItem Header="Immer im Vordergrund"
+                        <MenuItem Header="{DynamicResource Menu_AlwaysOnTop}"
                                   IsCheckable="True"
                                   Tag="AlwaysOnTop"
                                   Click="SettingMenuItem_Click" />
-                        <MenuItem Header="Dunkelmodus verwenden"
+                        <MenuItem Header="{DynamicResource Menu_DarkMode}"
                                   IsCheckable="True"
                                   Tag="DarkMode"
                                   Click="SettingMenuItem_Click" />
                         <MenuItem x:Name="CompactModeMenuItem"
-                                  Header="Kompaktmodus verwenden"
+                                  Header="{DynamicResource Menu_CompactMode}"
                                   IsCheckable="True"
                                   Tag="CompactMode"
                                   Click="SettingMenuItem_Click" />
                         <Separator />
-                        <MenuItem Header="PDF-Leseposition je Datei merken"
+                        <MenuItem Header="{DynamicResource Menu_RememberPdfPages}"
                                   IsCheckable="True"
                                   Tag="RememberPdfPages"
                                   Click="SettingMenuItem_Click" />
-                        <MenuItem Header="Touchfreundlichen Fensterrand verwenden"
+                        <MenuItem Header="{DynamicResource Menu_TouchResizeBorder}"
                                   IsCheckable="True"
                                   Tag="TouchResizeBorder"
                                   Click="SettingMenuItem_Click" />
-                        <MenuItem Header="Move-Griffe unten links und rechts anzeigen"
+                        <MenuItem Header="{DynamicResource Menu_ShowMoveHandles}"
                                   IsCheckable="True"
                                   Tag="ShowCornerMoveHandles"
                                   Click="SettingMenuItem_Click" />
@@ -337,7 +337,7 @@
                                             Tag="{Binding}"
                                             Click="CloseTab_Click"
                                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                                            ToolTip="Tab schließen" />
+                                            ToolTip="{DynamicResource Toolbar_CloseTab}" />
                                     <TextBlock Text="{Binding Title}"
                                                TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center">
@@ -382,7 +382,7 @@
                             shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Visibility="Collapsed"
                             Click="TabsDropdownButton_Click"
-                            ToolTip="Tabs auswählen">
+                            ToolTip="{DynamicResource Toolbar_SelectTabs}">
                         <Viewbox Width="12" Height="12">
                             <Path Data="M 1,3 L 6,8 L 11,3"
                                   Stroke="{DynamicResource ForegroundBrush}"
@@ -397,7 +397,7 @@
 
         <Grid x:Name="ViewerSurface" Grid.Row="1" Background="{DynamicResource ContentBackground}">
             <ContentControl x:Name="ViewerContent" Content="{Binding SelectedTab}" />
-            <TextBlock Text="Dateien hier ablegen oder mit Ctrl+O öffnen"
+            <TextBlock Text="{DynamicResource Main_DropFilesPrompt}"
                        Foreground="{DynamicResource MutedForegroundBrush}"
                        FontSize="15"
                        HorizontalAlignment="Center"
@@ -453,7 +453,7 @@
                                     Height="28"
                                     CornerRadius="5"
                                     Cursor="SizeAll"
-                                    ToolTip="Fenster verschieben"
+                                    ToolTip="{DynamicResource Toolbar_DragWindow}"
                                     shell:WindowChrome.IsHitTestVisibleInChrome="True"
                                     PreviewMouseLeftButtonDown="Toolbar_PreviewMouseLeftButtonDown"
                                     PreviewTouchDown="Toolbar_PreviewTouchDown"
@@ -470,7 +470,7 @@
                                     Padding="4"
                                     Style="{StaticResource ToolbarButtonStyle}"
                                     Click="TabsDropdownButton_Click"
-                                    ToolTip="Tabs auswählen">
+                                    ToolTip="{DynamicResource Toolbar_SelectTabs}">
                                 <Viewbox Width="16" Height="16">
                                     <Canvas Width="16" Height="16">
                                         <Path Data="M2,2 H11 V9 H2 Z M5,5 H14 V12 H5 Z"
@@ -491,7 +491,7 @@
                                     Padding="4"
                                     Style="{StaticResource ToolbarButtonStyle}"
                                     Click="CompactMenuButton_Click"
-                                    ToolTip="Menü öffnen">
+                                    ToolTip="{DynamicResource Toolbar_OpenMenu}">
                                 <TextBlock x:Name="CompactMenuGearIcon"
                                            Text="⚙"
                                            FontSize="16"
@@ -506,64 +506,64 @@
                                     <ContextMenu Background="{DynamicResource PanelBackground}"
                                                  Foreground="{DynamicResource ForegroundBrush}"
                                                  BorderBrush="{DynamicResource SurfaceBorderBrush}">
-                                        <MenuItem Header="Datei öffnen…"
+                                        <MenuItem Header="{DynamicResource Menu_OpenFile}"
                                                   InputGestureText="Ctrl+O"
                                                   Click="OpenFile_Click" />
-                                        <MenuItem Header="Zuletzt geöffnet"
+                                        <MenuItem Header="{DynamicResource Menu_Recent}"
                                                   SubmenuOpened="RecentFilesMenu_SubmenuOpened">
-                                            <MenuItem Header="Keine zuletzt geöffneten Dateien"
+                                            <MenuItem Header="{DynamicResource Menu_NoRecent}"
                                                       IsEnabled="False" />
                                         </MenuItem>
-                                        <MenuItem Header="Zuletzt geöffnete Dateien beim Start wieder öffnen"
+                                        <MenuItem Header="{DynamicResource Menu_ReopenRecent}"
                                                   IsCheckable="True"
                                                   Tag="ReopenLastFiles"
                                                   Click="SettingMenuItem_Click" />
                                         <Separator />
-                                        <MenuItem Header="Aktuellen Tab schließen"
+                                        <MenuItem Header="{DynamicResource Menu_CloseCurrent}"
                                                   InputGestureText="Ctrl+W"
                                                   Click="CloseCurrent_Click" />
-                                        <MenuItem Header="Alle Tabs schließen"
+                                        <MenuItem Header="{DynamicResource Menu_CloseAll}"
                                                   InputGestureText="Ctrl+Shift+W"
                                                   Click="CloseAll_Click" />
                                         <Separator />
-                                        <MenuItem Header="Sichtbaren Inhalt kopieren"
+                                        <MenuItem Header="{DynamicResource Menu_CopyVisible}"
                                                   InputGestureText="Ctrl+Shift+C"
                                                   Click="CopyVisible_Click" />
-                                        <MenuItem Header="Bereich aufnehmen…"
+                                        <MenuItem Header="{DynamicResource Menu_CaptureArea}"
                                                   InputGestureText="Ctrl+Shift+S"
                                                   Click="StartCapture_Click" />
-                                        <MenuItem Header="Immer im Vordergrund"
+                                        <MenuItem Header="{DynamicResource Menu_AlwaysOnTop}"
                                                   IsCheckable="True"
                                                   Tag="AlwaysOnTop"
                                                   Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="Dunkelmodus verwenden"
+                                        <MenuItem Header="{DynamicResource Menu_DarkMode}"
                                                   IsCheckable="True"
                                                   Tag="DarkMode"
                                                   Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="Kompaktmodus verwenden"
+                                        <MenuItem Header="{DynamicResource Menu_CompactMode}"
                                                   IsCheckable="True"
                                                   Tag="CompactMode"
                                                   Click="SettingMenuItem_Click" />
                                         <Separator />
-                                        <MenuItem Header="PDF-Leseposition je Datei merken"
+                                        <MenuItem Header="{DynamicResource Menu_RememberPdfPages}"
                                                   IsCheckable="True"
                                                   Tag="RememberPdfPages"
                                                   Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="Touchfreundlichen Fensterrand verwenden"
+                                        <MenuItem Header="{DynamicResource Menu_TouchResizeBorder}"
                                                   IsCheckable="True"
                                                   Tag="TouchResizeBorder"
                                                   Click="SettingMenuItem_Click" />
-                                        <MenuItem Header="Move-Griffe unten links und rechts anzeigen"
+                                        <MenuItem Header="{DynamicResource Menu_ShowMoveHandles}"
                                                   IsCheckable="True"
                                                   Tag="ShowCornerMoveHandles"
                                                   Click="SettingMenuItem_Click" />
                                         <Separator />
-                                        <MenuItem Header="Alle Einstellungen…"
+                                        <MenuItem Header="{DynamicResource Menu_AllSettings}"
                                                   Click="Settings_Click" />
-                                        <MenuItem Header="Über Floaty"
+                                        <MenuItem Header="{DynamicResource Menu_About}"
                                                   Click="About_Click" />
                                         <Separator />
-                                        <MenuItem Header="Beenden" Click="Close_Click" />
+                                        <MenuItem Header="{DynamicResource Menu_Exit}" Click="Close_Click" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>
@@ -583,7 +583,7 @@
                                           Padding="0"
                                           Margin="2"
                                           Style="{StaticResource ToolbarToggleButtonStyle}"
-                                          ToolTip="Schwebende Werkzeugleisten ein- oder ausblenden">
+                                          ToolTip="{DynamicResource Toolbar_ShowFloating}">
                                 <Viewbox Width="16" Height="16">
                                     <Grid Width="16" Height="16">
                                         <Rectangle Width="13"
@@ -632,7 +632,7 @@
                                           Margin="2"
                                           Padding="0"
                                           Style="{StaticResource ToolbarToggleButtonStyle}"
-                                          ToolTip="Immer im Vordergrund umschalten">
+                                          ToolTip="{DynamicResource Toolbar_AlwaysOnTop}">
                                 <Viewbox Width="16" Height="16">
                                     <Grid Width="16" Height="16">
                                         <Border Width="12"
@@ -667,14 +667,14 @@
                                     Padding="0"
                                     Margin="1"
                                     Click="Minimize_Click"
-                                    ToolTip="Minimieren" />
+                                    ToolTip="{DynamicResource Toolbar_Minimize}" />
                             <Button Content="□"
                                     Width="28"
                                     Height="28"
                                     Padding="0"
                                     Margin="1"
                                     Click="Maximize_Click"
-                                    ToolTip="Vollbild / Wiederherstellen" />
+                                    ToolTip="{DynamicResource Toolbar_MaximizeRestore}" />
                             <Button Content="×"
                                     Width="28"
                                     Height="28"
@@ -683,7 +683,7 @@
                                     Background="{DynamicResource DangerBackground}"
                                     BorderBrush="{DynamicResource DangerBackground}"
                                     Click="Close_Click"
-                                    ToolTip="Schließen" />
+                                    ToolTip="{DynamicResource Toolbar_Close}" />
                         </StackPanel>
                     </Border>
                 </DockPanel>
@@ -702,7 +702,7 @@
                 BorderThickness="1"
                 CornerRadius="5"
                 Cursor="SizeAll"
-                ToolTip="Fenster verschieben"
+                ToolTip="{DynamicResource Toolbar_DragWindow}"
                 Visibility="Collapsed"
                 shell:WindowChrome.IsHitTestVisibleInChrome="True"
                 PreviewMouseLeftButtonDown="Toolbar_PreviewMouseLeftButtonDown">
@@ -725,7 +725,7 @@
                 BorderThickness="1"
                 CornerRadius="5"
                 Cursor="SizeAll"
-                ToolTip="Fenster verschieben"
+                ToolTip="{DynamicResource Toolbar_DragWindow}"
                 Visibility="Collapsed"
                 shell:WindowChrome.IsHitTestVisibleInChrome="True"
                 PreviewMouseLeftButtonDown="Toolbar_PreviewMouseLeftButtonDown">
